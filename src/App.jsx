@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { MessageCircle, Heart, Search, Plus, Sparkles, Flame, Clock3, ShieldCheck, Coffee, X, Send, Menu, ChevronDown, Hash, Info } from 'lucide-react';
 
