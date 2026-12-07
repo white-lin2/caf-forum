@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { MessageCircle, Heart, Search, Plus, Sparkles, Flame, Clock3, ShieldCheck, Coffee, X, Send, Menu, ChevronDown, Hash, Info } from 'lucide-react';
+import {
+  MessageCircle, Heart, Search, Plus, Sparkles, Flame, Clock3, ShieldCheck,
+  Coffee, X, Send, Menu, ChevronDown, Hash, Info, Flag, LockKeyhole,
+  CheckCircle2, CircleAlert, LogOut, Copy, RefreshCw
+} from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -13,7 +17,11 @@ const seed = [
   { id:'sample-4', category:'心情樹洞', title:'給今天努力撐過來的自己一個掌聲', body:'不一定每天都要很厲害，願意再試一次就已經很棒了。', author:'一顆小星星', created_at:new Date(Date.now()-1000*60*60*9).toISOString(), likes:89, comments:16 }
 ];
 const categories = ['全部貼文','校園日常','課業求救','求推薦','心情樹洞','活動情報','閒聊'];
-const prettyTime = (value) => { const mins=Math.max(1,Math.floor((Date.now()-new Date(value).getTime())/60000)); return mins<60 ? mins+' 分鐘前' : mins<1440 ? Math.floor(mins/60)+' 小時前' : Math.floor(mins/1440)+' 天前'; };
+const reportReasons = ['霸凌或人身攻擊','個人資料或隱私','仇恨或歧視','不實或誤導內容','垃圾訊息','其他'];
+const prettyTime = (value) => {
+  const mins=Math.max(1,Math.floor((Date.now()-new Date(value).getTime())/60000));
+  return mins<60 ? mins+' 分鐘前' : mins<1440 ? Math.floor(mins/60)+' 小時前' : Math.floor(mins/1440)+' 天前';
+};
 
 export default function App() {
   const [posts,setPosts]=useState(seed), [category,setCategory]=useState('全部貼文');
@@ -21,25 +29,133 @@ export default function App() {
   const [composer,setComposer]=useState(false), [title,setTitle]=useState(''), [body,setBody]=useState(''), [postCategory,setPostCategory]=useState('校園日常');
   const [liked,setLiked]=useState([]), [busy,setBusy]=useState(false), [notice,setNotice]=useState('');
   const [mobileNav,setMobileNav]=useState(false);
+  const [activePost,setActivePost]=useState(null), [postComments,setPostComments]=useState([]), [commentBody,setCommentBody]=useState('');
+  const [reportTarget,setReportTarget]=useState(null), [reportReason,setReportReason]=useState(reportReasons[0]);
+  const [session,setSession]=useState(null), [isAdmin,setIsAdmin]=useState(false), [adminOpen,setAdminOpen]=useState(false);
+  const [adminEmail,setAdminEmail]=useState(''), [adminMessage,setAdminMessage]=useState(''), [adminBusy,setAdminBusy]=useState(false);
+  const [pendingPosts,setPendingPosts]=useState([]), [pendingComments,setPendingComments]=useState([]), [openReports,setOpenReports]=useState([]);
+  const [adminTab,setAdminTab]=useState('posts'), [adminLoading,setAdminLoading]=useState(false);
 
-  useEffect(()=>{ if(!supabase) return; let active=true;
+  async function loadPosts() {
+    if(!supabase) return;
+    const {data,error}=await supabase.from('posts').select('id,category,title,body,author,created_at,likes,comments').eq('status','approved').order('created_at',{ascending:false}).limit(60);
+    if(!error && data) setPosts(data);
+  }
+
+  async function loadComments(postId) {
+    if(!supabase || !postId || String(postId).startsWith('sample-')) { setPostComments([]); return; }
+    const {data,error}=await supabase.from('post_comments').select('id,body,author,created_at').eq('post_id',postId).eq('status','approved').order('created_at',{ascending:true}).limit(80);
+    if(!error && data) setPostComments(data);
+  }
+
+  async function loadAdminData() {
+    if(!supabase || !isAdmin) return;
+    setAdminLoading(true);
+    const [p,c,r]=await Promise.all([
+      supabase.from('posts').select('id,title,body,category,created_at').eq('status','pending').order('created_at',{ascending:true}).limit(100),
+      supabase.from('post_comments').select('id,body,post_id,created_at,posts(title)').eq('status','pending').order('created_at',{ascending:true}).limit(100),
+      supabase.from('post_reports').select('id,target_type,target_id,reason,created_at').eq('status','open').order('created_at',{ascending:true}).limit(100)
+    ]);
+    if(!p.error) setPendingPosts(p.data||[]);
+    if(!c.error) setPendingComments(c.data||[]);
+    if(!r.error) setOpenReports(r.data||[]);
+    setAdminLoading(false);
+  }
+
+  useEffect(()=>{
+    if(!supabase) return;
+    let active=true;
     supabase.from('posts').select('id,category,title,body,author,created_at,likes,comments').eq('status','approved').order('created_at',{ascending:false}).limit(60)
       .then(({data,error})=>{ if(active && !error && data) setPosts(data); });
-    return ()=>{active=false};
+    supabase.auth.getSession().then(({data})=>{if(active) setSession(data.session);});
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>setSession(nextSession));
+    return ()=>{active=false;subscription.unsubscribe();};
   },[]);
+
+  useEffect(()=>{
+    let active=true;
+    async function checkAdmin(){
+      if(!session?.user?.id || !supabase){setIsAdmin(false);return;}
+      const {data,error}=await supabase.from('admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();
+      if(active) setIsAdmin(!error && !!data);
+    }
+    checkAdmin();
+    return ()=>{active=false;};
+  },[session?.user?.id]);
+
+  useEffect(()=>{ if(activePost) loadComments(activePost.id); },[activePost?.id]);
+  useEffect(()=>{ if(isAdmin) loadAdminData(); },[isAdmin,adminOpen,adminTab]);
+
   const visible=useMemo(()=>posts.filter(p=>(category==='全部貼文'||p.category===category) && (p.title+' '+p.body).toLowerCase().includes(query.toLowerCase())).sort((a,b)=>sort==='熱門'?(b.likes||0)-(a.likes||0):new Date(b.created_at)-new Date(a.created_at)),[posts,category,query,sort]);
-  async function publish(e){ e.preventDefault(); if(!title.trim()||!body.trim()) return; setBusy(true);
-    if(!supabase){setNotice('資料庫尚未連線，現在是介面預覽；完成 Supabase 設定後即可正式發文。');setBusy(false);return;}
+
+  async function publish(e){
+    e.preventDefault();
+    if(!title.trim()||!body.trim()) return;
+    setBusy(true);
+    if(!supabase){setNotice('資料庫尚未連線，現在是介面預覽。');setBusy(false);return;}
     const {error}=await supabase.from('posts').insert({category:postCategory,title:title.trim(),body:body.trim(),author:'匿名同學',status:'pending'});
-    setBusy(false); if(error){setNotice('送出失敗，請稍後再試。');return;}
-    setNotice('已送出，內容通過管理審核後就會出現在版上。');setTitle('');setBody('');setComposer(false);
+    setBusy(false);
+    if(error){setNotice('送出失敗，請稍後再試。');return;}
+    setNotice('已送出！貼文通過管理員審核後就會公開。');
+    setTitle('');setBody('');setComposer(false);
   }
+
+  async function submitComment(e){
+    e.preventDefault();
+    if(!activePost || !commentBody.trim() || !supabase) return;
+    setBusy(true);
+    const {error}=await supabase.from('post_comments').insert({post_id:activePost.id,body:commentBody.trim(),author:'匿名同學',status:'pending'});
+    setBusy(false);
+    if(error){setNotice('留言送出失敗，請稍後再試。');return;}
+    setCommentBody('');
+    setNotice('留言已送出，通過審核後就會顯示。');
+  }
+
+  async function submitReport(e){
+    e.preventDefault();
+    if(!reportTarget || !supabase) return;
+    setBusy(true);
+    const {error}=await supabase.from('post_reports').insert({target_type:reportTarget.type,target_id:reportTarget.id,reason:reportReason});
+    setBusy(false);
+    if(error && error.code==='23505') setNotice('這個項目已收到相同類型的檢舉，管理員會查看。');
+    else if(error) setNotice('檢舉送出失敗，請稍後再試。');
+    else setNotice('檢舉已送出，謝謝你協助維護友善的討論環境。');
+    setReportTarget(null);
+  }
+
   function toggleLike(id){setLiked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
+
+  async function sendAdminLink(e){
+    e.preventDefault();
+    if(!supabase || !adminEmail.trim()) return;
+    setAdminBusy(true);setAdminMessage('');
+    const {error}=await supabase.auth.signInWithOtp({email:adminEmail.trim(),options:{emailRedirectTo:window.location.origin}});
+    setAdminBusy(false);
+    setAdminMessage(error?'登入連結寄送失敗，請確認信箱後再試。':'登入連結已寄出，請到信箱點擊連結，再回到這個頁面。');
+  }
+
+  async function reviewItem(table,id,status){
+    const {error}=await supabase.from(table).update({status}).eq('id',id);
+    if(error){setNotice('操作失敗，請確認管理員權限。');return;}
+    setNotice(status==='approved'?'已通過審核。':'已退回內容。');
+    await loadAdminData();
+    await loadPosts();
+  }
+
+  async function processReport(id,status){
+    const {error}=await supabase.from('post_reports').update({status}).eq('id',id);
+    if(error){setNotice('檢舉處理失敗，請稍後再試。');return;}
+    setNotice(status==='resolved'?'已標記為已處理。':'已將檢舉標記為不成立。');
+    await loadAdminData();
+  }
+
+  const openAdmin=()=>{setAdminOpen(true);setAdminMessage('');};
+
   return <div className="app-shell">
     <header className="topbar"><div className="topbar-inner">
       <a className="brand" href="#"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></a>
       <nav className={mobileNav?'nav-links open':'nav-links'}>{['探索','熱門話題','使用守則'].map((x,i)=><a key={x} href={i===2?'#guidelines':'#feed'} onClick={()=>setMobileNav(false)}>{x}</a>)}</nav>
-      <div className="top-actions"><span className="anon-pill"><span className="online-dot"/> 匿名模式</span><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)} aria-label="開啟選單"><Menu size={20}/></button><button className="write-btn" onClick={()=>setComposer(true)}><Plus size={17}/> 發佈貼文</button></div>
+      <div className="top-actions"><span className="anon-pill"><span className="online-dot"/> 匿名模式</span><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)} aria-label="開啟選單"><Menu size={20}/></button><button className="admin-open-btn" onClick={openAdmin}><LockKeyhole size={15}/> 管理員</button><button className="write-btn" onClick={()=>setComposer(true)}><Plus size={17}/> 發佈貼文</button></div>
     </div></header>
     <main className="layout">
       <aside className="sidebar">
@@ -56,13 +172,57 @@ export default function App() {
         <div className="feed-toolbar"><div className="feed-heading"><h2>校園廣場</h2><span className="post-count">{visible.length} 篇貼文</span></div><div className="toolbar-controls"><label className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜尋貼文…"/></label><div className="sort-switch"><button className={sort==='最新'?'selected':''} onClick={()=>setSort('最新')}><Clock3 size={14}/> 最新</button><button className={sort==='熱門'?'selected':''} onClick={()=>setSort('熱門')}><Flame size={14}/> 熱門</button></div></div></div>
         <div className="category-chips">{categories.map(c=><button key={c} className={category===c?'chip active':'chip'} onClick={()=>setCategory(c)}>{c}</button>)}</div>
         {!supabase && <div className="preview-banner"><Info size={16}/><span>目前為預覽模式：貼文展示為範例資料，資料庫連線完成後才會開放正式互動。</span></div>}
-        <div className="post-list">{visible.map((p,i)=><article className="post-card" key={p.id}><div className="post-top"><span className="post-category"><Hash size={12}/>{p.category}</span><span className="post-time">{prettyTime(p.created_at)}</span></div><h3>{p.title}</h3><p className="post-body">{p.body}</p><div className="post-bottom"><div className="author"><span className="avatar">{['✳','☁','◉','✦'][i%4]}</span><span>{p.author||'匿名同學'}</span></div><div className="post-actions"><button className={liked.includes(p.id)?'liked':''} onClick={()=>toggleLike(p.id)}><Heart size={16} fill={liked.includes(p.id)?'currentColor':'none'}/>{(p.likes||0)+(liked.includes(p.id)?1:0)}</button><button onClick={()=>setNotice('留言功能將在下一階段接上。')}><MessageCircle size={16}/>{p.comments||0}</button></div></div></article>)}
+        <div className="post-list">{visible.map((p,i)=><article className="post-card" key={p.id}>
+          <div className="post-top"><span className="post-category"><Hash size={12}/>{p.category}</span><span className="post-time">{prettyTime(p.created_at)}</span></div>
+          <h3>{p.title}</h3><p className="post-body">{p.body}</p>
+          <div className="post-bottom"><div className="author"><span className="avatar">{['✳','☁','◉','✦'][i%4]}</span><span>{p.author||'匿名同學'}</span></div><div className="post-actions">
+            <button className={liked.includes(p.id)?'liked':''} onClick={()=>toggleLike(p.id)}><Heart size={16} fill={liked.includes(p.id)?'currentColor':'none'}/>{(p.likes||0)+(liked.includes(p.id)?1:0)}</button>
+            <button onClick={()=>setActivePost(p)}><MessageCircle size={16}/>{p.comments||0}</button>
+            {!String(p.id).startsWith('sample-')&&<button aria-label="檢舉貼文" title="檢舉貼文" onClick={()=>{setReportTarget({type:'post',id:p.id});setReportReason(reportReasons[0]);}}><Flag size={15}/></button>}
+          </div></div>
+        </article>)}
         {visible.length===0&&<div className="empty-state"><Search size={26}/><strong>沒有找到符合的貼文</strong><span>試試其他關鍵字或分類吧。</span></div>}</div>
         <footer className="feed-footer">CAF © 2026 <span>讓每個聲音，都有安心的角落。</span></footer>
       </section>
       <aside className="right-rail"><div className="rail-card prompt-card"><div className="rail-icon"><Sparkles size={18}/></div><span className="rail-kicker">A LITTLE PROMPT</span><h3>今天有什麼<br/>想分享的？</h3><p>一個問題、一件小事，或只是想找人聊聊。</p><button onClick={()=>setComposer(true)}>寫下第一篇貼文 <Plus size={15}/></button></div><div className="rail-card trend-card"><div className="rail-title"><Flame size={16}/> 大家在聊</div>{['期中考生存指南','社團博覽會','午餐吃什麼','圖書館自習團'].map((t,i)=><button key={t} onClick={()=>setQuery(t)}><span>0{i+1}</span>{t}<ChevronDown size={13}/></button>)}</div><div className="rail-quote">“<br/>這裡沒有標準答案，<br/>只有願意分享的你。<div>— CAF COMMUNITY</div></div></aside>
     </main>
+
     {notice&&<div className="toast" role="status"><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="關閉"><X size={16}/></button></div>}
-    {composer&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setComposer(false)}}><form className="composer" onSubmit={publish}><div className="modal-head"><div><span className="eyebrow">SHARE WITH CAMPUS</span><h2>發佈匿名貼文</h2></div><button type="button" className="close-btn" onClick={()=>setComposer(false)}><X size={20}/></button></div><label className="field-label">貼文分類</label><select value={postCategory} onChange={e=>setPostCategory(e.target.value)}>{categories.slice(1).map(c=><option key={c}>{c}</option>)}</select><label className="field-label">標題</label><input className="text-field" maxLength={90} value={title} onChange={e=>setTitle(e.target.value)} placeholder="用一句話開啟話題…" required/><label className="field-label">想說些什麼？</label><textarea maxLength={1200} value={body} onChange={e=>setBody(e.target.value)} placeholder="分享你的想法，記得友善交流喔。" required/><div className="privacy-hint"><ShieldCheck size={16}/> 以匿名方式發佈。請勿填寫姓名、電話、班級或其他可識別個人的資訊。</div><div className="modal-actions"><span>{body.length}/1200</span><button className="write-btn" disabled={busy||!title.trim()||!body.trim()}><Send size={15}/>{busy?'送出中…':'送出貼文'}</button></div></form></div>}
+
+    {composer&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setComposer(false)}}><form className="composer" onSubmit={publish}>
+      <div className="modal-head"><div><span className="eyebrow">SHARE WITH CAMPUS</span><h2>發佈匿名貼文</h2></div><button type="button" className="close-btn" onClick={()=>setComposer(false)}><X size={20}/></button></div>
+      <label className="field-label">貼文分類</label><select value={postCategory} onChange={e=>setPostCategory(e.target.value)}>{categories.slice(1).map(c=><option key={c}>{c}</option>)}</select>
+      <label className="field-label">標題</label><input className="text-field" maxLength={90} value={title} onChange={e=>setTitle(e.target.value)} placeholder="用一句話開啟話題…" required/>
+      <label className="field-label">想說些什麼？</label><textarea maxLength={1200} value={body} onChange={e=>setBody(e.target.value)} placeholder="分享你的想法，記得友善交流喔。" required/>
+      <div className="privacy-hint"><ShieldCheck size={16}/> 以匿名方式發佈。請勿填寫姓名、電話、班級或其他可識別個人的資訊。</div>
+      <div className="modal-actions"><span>{body.length}/1200</span><button className="write-btn" disabled={busy||!title.trim()||!body.trim()}><Send size={15}/>{busy?'送出中…':'送出貼文'}</button></div>
+    </form></div>}
+
+    {activePost&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setActivePost(null)}}><section className="composer discussion-modal">
+      <div className="modal-head"><div><span className="eyebrow">CAMPUS DISCUSSION</span><h2>留言討論</h2></div><button type="button" className="close-btn" onClick={()=>setActivePost(null)}><X size={20}/></button></div>
+      <div className="discussion-original"><span className="post-category">{activePost.category}</span><h3>{activePost.title}</h3><p>{activePost.body}</p></div>
+      <div className="comment-heading"><strong>留言</strong><span>{postComments.length} 則已公開</span></div>
+      <div className="comment-list">{postComments.length===0?<div className="comment-empty">還沒有公開留言，來開啟友善的討論吧。</div>:postComments.map(c=><div className="comment-item" key={c.id}><div><strong>匿名同學</strong><span>{prettyTime(c.created_at)}</span></div><p>{c.body}</p><button onClick={()=>setReportTarget({type:'comment',id:c.id})}><Flag size={13}/> 檢舉</button></div>)}</div>
+      {String(activePost.id).startsWith('sample-')?<div className="comment-empty">這是展示貼文，留言功能會在正式貼文中開放。</div>:<form className="comment-form" onSubmit={submitComment}><textarea value={commentBody} maxLength={600} onChange={e=>setCommentBody(e.target.value)} placeholder="保持尊重，分享你的想法…" required/><div><span>{commentBody.length}/600 · 留言送出後會先經過審核</span><button className="write-btn" disabled={busy||!commentBody.trim()}><Send size={14}/> 送出留言</button></div></form>}
+    </section></div>}
+
+    {reportTarget&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setReportTarget(null)}}><form className="composer report-modal" onSubmit={submitReport}>
+      <div className="modal-head"><div><span className="eyebrow">HELP KEEP CAF SAFE</span><h2>檢舉內容</h2></div><button type="button" className="close-btn" onClick={()=>setReportTarget(null)}><X size={20}/></button></div>
+      <p className="report-intro">請選擇最符合的原因。檢舉內容只會提供管理員查看，不會公開顯示。</p>
+      <label className="field-label">檢舉原因</label><select value={reportReason} onChange={e=>setReportReason(e.target.value)}>{reportReasons.map(r=><option key={r}>{r}</option>)}</select>
+      <div className="modal-actions"><span>請勿濫用檢舉功能</span><button className="write-btn" disabled={busy}><Flag size={14}/> 送出檢舉</button></div>
+    </form></div>}
+
+    {adminOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAdminOpen(false)}}><section className="composer admin-modal">
+      <div className="modal-head"><div><span className="eyebrow">CAF MODERATION</span><h2>管理員工作台</h2></div><button type="button" className="close-btn" onClick={()=>setAdminOpen(false)}><X size={20}/></button></div>
+      {!session?.user?<><p className="admin-intro">管理員請使用專用信箱登入。登入連結會寄到你的信箱，不需要設定或分享密碼。</p><form onSubmit={sendAdminLink}><label className="field-label">管理員信箱</label><input className="text-field" type="email" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} placeholder="輸入你的信箱" required/><div className="modal-actions"><span>僅管理員帳號可進入審核區</span><button className="write-btn" disabled={adminBusy||!adminEmail.trim()}><Send size={14}/>{adminBusy?'寄送中…':'寄送登入連結'}</button></div></form>{adminMessage&&<p className="admin-message">{adminMessage}</p>}</>
+      :!isAdmin?<div className="admin-setup"><div className="admin-wait-icon"><LockKeyhole size={22}/></div><h3>帳號已登入，等待管理員授權</h3><p>為了避免任何訪客自行取得管理權限，這個帳號需要由系統正式加入管理員名單。請複製下方帳號識別碼傳給網站維護者完成授權。</p><div className="uid-box"><code>{session.user.id}</code><button onClick={()=>{navigator.clipboard?.writeText(session.user.id);setAdminMessage('已複製帳號識別碼。')}}><Copy size={14}/> 複製</button></div>{adminMessage&&<p className="admin-message">{adminMessage}</p>}<button className="secondary-action" onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出帳號</button></div>
+      :<><div className="admin-status"><span><CheckCircle2 size={15}/> 管理員已驗證</span><button onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出</button></div><div className="admin-tabs"><button className={adminTab==='posts'?'active':''} onClick={()=>setAdminTab('posts')}>待審貼文 <b>{pendingPosts.length}</b></button><button className={adminTab==='comments'?'active':''} onClick={()=>setAdminTab('comments')}>待審留言 <b>{pendingComments.length}</b></button><button className={adminTab==='reports'?'active':''} onClick={()=>setAdminTab('reports')}>檢舉案件 <b>{openReports.length}</b></button></div><div className="admin-toolbar"><span>請確認內容不含霸凌、個資或不當資訊。</span><button onClick={loadAdminData}><RefreshCw size={13}/> 重新整理</button></div><div className="admin-queue">
+        {adminLoading&&<div className="queue-empty">載入中…</div>}
+        {!adminLoading&&adminTab==='posts'&&(pendingPosts.length===0?<div className="queue-empty">目前沒有待審貼文。</div>:pendingPosts.map(p=><div className="queue-item" key={p.id}><span className="queue-category">{p.category}</span><h3>{p.title}</h3><p>{p.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('posts',p.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('posts',p.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
+        {!adminLoading&&adminTab==='comments'&&(pendingComments.length===0?<div className="queue-empty">目前沒有待審留言。</div>:pendingComments.map(c=><div className="queue-item" key={c.id}><span className="queue-category">留言 · {c.posts?.title||'原貼文'}</span><p>{c.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('post_comments',c.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('post_comments',c.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
+        {!adminLoading&&adminTab==='reports'&&(openReports.length===0?<div className="queue-empty">目前沒有待處理檢舉。</div>:openReports.map(r=><div className="queue-item" key={r.id}><span className="queue-category">{r.target_type==='post'?'貼文':'留言'} · {r.reason}</span><p className="report-id">內容識別碼：{r.target_id}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>processReport(r.id,'resolved')}><CheckCircle2 size={14}/> 已處理</button><button className="reject-btn" onClick={()=>processReport(r.id,'dismissed')}><X size={14}/> 不成立</button></div></div>))}
+      </div></>}
+    </section></div>}
   </div>;
 }
