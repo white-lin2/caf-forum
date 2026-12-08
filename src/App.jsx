@@ -129,7 +129,7 @@ export default function App() {
     e.preventDefault();
     if(!supabase || !adminEmail.trim()) return;
     setAdminBusy(true);setAdminMessage('');
-    const {error}=await supabase.auth.signInWithOtp({email:adminEmail.trim(),options:{emailRedirectTo:window.location.origin}});
+    const {error}=await supabase.auth.signInWithOtp({email:adminEmail.trim(),options:{emailRedirectTo:window.location.origin,shouldCreateUser:false}});
     setAdminBusy(false);
     setAdminMessage(error?'登入連結寄送失敗，請確認信箱後再試。':'登入連結已寄出，請到信箱點擊連結，再回到這個頁面。');
   }
