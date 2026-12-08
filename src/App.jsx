@@ -58,7 +58,19 @@ export default function App() {
     ]);
     if(!p.error) setPendingPosts(p.data||[]);
     if(!c.error) setPendingComments(c.data||[]);
-    if(!r.error) setOpenReports(r.data||[]);
+    if(!r.error) {
+      const reports=r.data||[];
+      const postIds=reports.filter(x=>x.target_type==='post').map(x=>x.target_id);
+      const commentIds=reports.filter(x=>x.target_type==='comment').map(x=>x.target_id);
+      const [postTargets,commentTargets]=await Promise.all([
+        postIds.length?supabase.from('posts').select('id,title,body').in('id',postIds):Promise.resolve({data:[]}),
+        commentIds.length?supabase.from('post_comments').select('id,body').in('id',commentIds):Promise.resolve({data:[]})
+      ]);
+      const targetMap=new Map();
+      (postTargets.data||[]).forEach(x=>targetMap.set(x.id, x.title+' — '+x.body));
+      (commentTargets.data||[]).forEach(x=>targetMap.set(x.id, x.body));
+      setOpenReports(reports.map(x=>({...x,target_preview:targetMap.get(x.target_id)||'原內容目前無法讀取（可能已被移除）'})));
+    }
     setAdminLoading(false);
   }
 
@@ -149,6 +161,14 @@ export default function App() {
     await loadAdminData();
   }
 
+  async function takeDownReported(report){
+    const table=report.target_type==='post'?'posts':'post_comments';
+    const {error}=await supabase.from(table).update({status:'rejected'}).eq('id',report.target_id);
+    if(error){setNotice('內容下架失敗，請確認管理員權限。');return;}
+    await processReport(report.id,'resolved');
+    await loadPosts();
+  }
+
   const openAdmin=()=>{setAdminOpen(true);setAdminMessage('');};
 
   return <div className="app-shell">
@@ -221,7 +241,7 @@ export default function App() {
         {adminLoading&&<div className="queue-empty">載入中…</div>}
         {!adminLoading&&adminTab==='posts'&&(pendingPosts.length===0?<div className="queue-empty">目前沒有待審貼文。</div>:pendingPosts.map(p=><div className="queue-item" key={p.id}><span className="queue-category">{p.category}</span><h3>{p.title}</h3><p>{p.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('posts',p.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('posts',p.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
         {!adminLoading&&adminTab==='comments'&&(pendingComments.length===0?<div className="queue-empty">目前沒有待審留言。</div>:pendingComments.map(c=><div className="queue-item" key={c.id}><span className="queue-category">留言 · {c.posts?.title||'原貼文'}</span><p>{c.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('post_comments',c.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('post_comments',c.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
-        {!adminLoading&&adminTab==='reports'&&(openReports.length===0?<div className="queue-empty">目前沒有待處理檢舉。</div>:openReports.map(r=><div className="queue-item" key={r.id}><span className="queue-category">{r.target_type==='post'?'貼文':'留言'} · {r.reason}</span><p className="report-id">內容識別碼：{r.target_id}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>processReport(r.id,'resolved')}><CheckCircle2 size={14}/> 已處理</button><button className="reject-btn" onClick={()=>processReport(r.id,'dismissed')}><X size={14}/> 不成立</button></div></div>))}
+        {!adminLoading&&adminTab==='reports'&&(openReports.length===0?<div className="queue-empty">目前沒有待處理檢舉。</div>:openReports.map(r=><div className="queue-item" key={r.id}><span className="queue-category">{r.target_type==='post'?'貼文':'留言'} · {r.reason}</span><p>{r.target_preview}</p><p className="report-id">內容識別碼：{r.target_id}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>takeDownReported(r)}><CheckCircle2 size={14}/> 下架並結案</button><button className="reject-btn" onClick={()=>processReport(r.id,'dismissed')}><X size={14}/> 不成立</button></div></div>))}
       </div></>}
     </section></div>}
   </div>;
