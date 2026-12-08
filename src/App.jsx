@@ -141,9 +141,9 @@ export default function App() {
     e.preventDefault();
     if(!supabase || !adminEmail.trim()) return;
     setAdminBusy(true);setAdminMessage('');
-    const {error}=await supabase.auth.signInWithOtp({email:adminEmail.trim(),options:{emailRedirectTo:window.location.origin}});
+    const {error}=await supabase.auth.signInWithOtp({email:adminEmail.trim(),options:{emailRedirectTo:'https://caf-forum-live.vercel.app'}});
     setAdminBusy(false);
-    setAdminMessage(error?'登入連結寄送失敗，請確認信箱後再試。':'登入連結已寄出，請到信箱點擊連結，再回到這個頁面。');
+    setAdminMessage(error?(error.status===429||error.code==='over_email_send_rate_limit'?'目前郵件寄送次數已達限制，請稍後再試；若持續發生，需設定專用 SMTP 郵件服務。':'登入連結寄送失敗：'+(error.message||'請稍後再試。')):'登入連結已寄出，請到信箱點擊連結，再回到 CAF 正式網站。');
   }
 
   async function reviewItem(table,id,status){
