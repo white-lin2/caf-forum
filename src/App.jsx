@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import {
   MessageCircle, Heart, Search, Plus, Sparkles, Flame, Clock3, ShieldCheck,
   Coffee, X, Send, Menu, ChevronDown, Hash, Info, Flag, LockKeyhole,
-  CheckCircle2, CircleAlert, LogOut, Copy, RefreshCw
+  CheckCircle2, CircleAlert, LogOut, Copy, RefreshCw, UserRound
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -18,6 +18,7 @@ const seed = [
 ];
 const categories = ['全部貼文','校園日常','課業求救','求推薦','心情樹洞','活動情報','閒聊'];
 const reportReasons = ['霸凌或人身攻擊','個人資料或隱私','仇恨或歧視','不實或誤導內容','垃圾訊息','其他'];
+const avatarChoices = [{id:'spark',label:'星光',symbol:'✳'},{id:'cloud',label:'雲朵',symbol:'☁'},{id:'moon',label:'月亮',symbol:'☾'},{id:'leaf',label:'葉子',symbol:'❧'},{id:'coffee',label:'咖啡',symbol:'☕'},{id:'star',label:'星星',symbol:'✦'}];
 const prettyTime = (value) => {
   const mins=Math.max(1,Math.floor((Date.now()-new Date(value).getTime())/60000));
   return mins<60 ? mins+' 分鐘前' : mins<1440 ? Math.floor(mins/60)+' 小時前' : Math.floor(mins/1440)+' 天前';
@@ -38,6 +39,9 @@ export default function App() {
   const [adminEmail,setAdminEmail]=useState(''), [adminMessage,setAdminMessage]=useState(''), [adminBusy,setAdminBusy]=useState(false);
   const [pendingPosts,setPendingPosts]=useState([]), [pendingComments,setPendingComments]=useState([]), [openReports,setOpenReports]=useState([]);
   const [adminTab,setAdminTab]=useState('posts'), [adminLoading,setAdminLoading]=useState(false);
+  const [accountOpen,setAccountOpen]=useState(false), [profile,setProfile]=useState(null);
+  const [profileNickname,setProfileNickname]=useState(''), [profileAvatar,setProfileAvatar]=useState('spark');
+  const [profileBusy,setProfileBusy]=useState(false), [profileMessage,setProfileMessage]=useState('');
 
   async function loadPosts() {
     if(!supabase) return;
@@ -86,6 +90,17 @@ export default function App() {
   },[]);
 
   useEffect(()=>{ if(session?.user?.id) loadPosts(); },[session?.user?.id]);
+
+  useEffect(()=>{
+    let active=true;
+    async function loadProfile(){
+      if(!session?.user?.id || !supabase){setProfile(null);return;}
+      const {data,error}=await supabase.from('profiles').select('user_id,nickname,avatar_id,avatar_url,created_at').eq('user_id',session.user.id).maybeSingle();
+      if(active && !error && data){setProfile(data);setProfileNickname(data.nickname||'');setProfileAvatar(data.avatar_id||'spark');}
+    }
+    loadProfile();
+    return ()=>{active=false;};
+  },[session?.user?.id]);
 
   useEffect(()=>{
     let active=true;
@@ -202,6 +217,17 @@ export default function App() {
     setAdminMessage(error?(error.status===429||error.code==='over_email_send_rate_limit'?'目前郵件寄送次數已達限制，請稍後再試；若持續發生，需設定專用 SMTP 郵件服務。':'登入連結寄送失敗：'+(error.message||'請稍後再試。')):'登入驗證連結已寄出。請到學校信箱完成驗證，再回到 CAF 正式網站。驗證後仍須由維護者核准管理員權限。');
   }
 
+  async function saveProfile(e){
+    e.preventDefault();
+    const nickname=profileNickname.trim();
+    if(nickname.length<2||nickname.length>20){setProfileMessage('暱稱需為 2 至 20 個字元。');return;}
+    setProfileBusy(true);setProfileMessage('');
+    const {data,error}=await supabase.from('profiles').update({nickname,avatar_id:profileAvatar,updated_at:new Date().toISOString()}).eq('user_id',session.user.id).select('user_id,nickname,avatar_id,avatar_url,created_at').single();
+    setProfileBusy(false);
+    if(error){setProfileMessage('儲存失敗，請稍後再試。');return;}
+    setProfile(data);setProfileMessage('個人資料已更新。');
+  }
+
   async function reviewItem(table,id,status){
     const {error}=await supabase.from(table).update({status}).eq('id',id);
     if(error){setNotice('操作失敗，請確認管理員權限。');return;}
@@ -226,7 +252,7 @@ export default function App() {
   }
 
   const openAdmin=()=>{setAdminOpen(true);setAdminMessage('');};
-  const isSchoolAccount=validSchoolEmail(session?.user?.email||'');
+  const isSchoolAccount=validSchoolEmail(session?.user?.email||'') && !!session?.user?.email_confirmed_at;
   if(!supabase) return <div className="auth-screen"><section className="auth-card"><div className="brand-mark">c<span>.</span></div><h1>登入服務暫時無法使用</h1><p className="auth-lead">CAF 尚未連上登入服務，因此目前不會顯示任何論壇內容。請稍後再試或聯絡網站維護者。</p></section></div>;
   if(!authReady) return <div className="auth-screen"><div className="auth-card"><div className="brand-mark">c<span>.</span></div><h1>正在確認登入狀態…</h1></div></div>;
   if(!session || !isSchoolAccount) return <div className="auth-screen"><section className="auth-card">
@@ -253,7 +279,7 @@ export default function App() {
     <header className="topbar"><div className="topbar-inner">
       <a className="brand" href="#"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></a>
       <nav className={mobileNav?'nav-links open':'nav-links'}>{['探索','熱門話題','使用守則'].map((x,i)=><a key={x} href={i===2?'#guidelines':'#feed'} onClick={()=>setMobileNav(false)}>{x}</a>)}</nav>
-      <div className="top-actions"><span className="anon-pill"><span className="online-dot"/> 匿名模式</span><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)} aria-label="開啟選單"><Menu size={20}/></button>{isAdmin&&<button className="admin-open-btn" onClick={openAdmin}><LockKeyhole size={15}/> 管理工作台</button>}<button className="admin-open-btn" onClick={()=>supabase.auth.signOut()}><LogOut size={15}/> 登出</button><button className="write-btn" onClick={()=>setComposer(true)}><Plus size={17}/> 發佈貼文</button></div>
+      <div className="top-actions"><span className="anon-pill"><span className="online-dot"/> 匿名模式</span><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)} aria-label="開啟選單"><Menu size={20}/></button>{isAdmin&&<button className="admin-open-btn" onClick={openAdmin}><LockKeyhole size={15}/> 管理工作台</button>}<button className="admin-open-btn" onClick={()=>setAccountOpen(true)}><UserRound size={15}/> 帳號設定</button><button className="admin-open-btn" onClick={()=>supabase.auth.signOut()}><LogOut size={15}/> 登出</button><button className="write-btn" onClick={()=>setComposer(true)}><Plus size={17}/> 發佈貼文</button></div>
     </div></header>
     <main className="layout">
       <aside className="sidebar">
@@ -284,6 +310,18 @@ export default function App() {
       </section>
       <aside className="right-rail"><div className="rail-card prompt-card"><div className="rail-icon"><Sparkles size={18}/></div><span className="rail-kicker">A LITTLE PROMPT</span><h3>今天有什麼<br/>想分享的？</h3><p>一個問題、一件小事，或只是想找人聊聊。</p><button onClick={()=>setComposer(true)}>寫下第一篇貼文 <Plus size={15}/></button></div><div className="rail-card trend-card"><div className="rail-title"><Flame size={16}/> 大家在聊</div>{['期中考生存指南','社團博覽會','午餐吃什麼','圖書館自習團'].map((t,i)=><button key={t} onClick={()=>setQuery(t)}><span>0{i+1}</span>{t}<ChevronDown size={13}/></button>)}</div><div className="rail-quote">“<br/>這裡沒有標準答案，<br/>只有願意分享的你。<div>— CAF COMMUNITY</div></div></aside>
     </main>
+
+    {accountOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAccountOpen(false)}}><section className="composer account-modal">
+      <div className="modal-head"><div><span className="eyebrow">YOUR CAF ACCOUNT</span><h2>帳號設定</h2></div><button type="button" className="close-btn" onClick={()=>setAccountOpen(false)}><X size={20}/></button></div>
+      <div className="account-info"><div><span>學校信箱</span><strong>{session.user.email}</strong></div><div><span>信箱狀態</span><strong>已驗證</strong></div><div><span>帳號身分</span><strong>{isAdmin?'管理員':'一般會員'}</strong></div></div>
+      <form onSubmit={saveProfile}>
+        <label className="field-label">公開暱稱</label><input className="text-field" maxLength={20} minLength={2} value={profileNickname} onChange={e=>setProfileNickname(e.target.value)} placeholder="輸入 2 至 20 個字元" required/>
+        <label className="field-label">選擇系統頭像</label><div className="avatar-picker">{avatarChoices.map(a=><button type="button" key={a.id} className={profileAvatar===a.id?'selected':''} onClick={()=>setProfileAvatar(a.id)} aria-label={a.label}><span>{a.symbol}</span><small>{a.label}</small></button>)}</div>
+        <p className="account-note">暱稱與頭像會作為論壇上的公開識別；學校信箱不會公開顯示。自行上傳頭像功能將在下一階段加入。</p>
+        {profileMessage&&<p className="profile-message" role="status">{profileMessage}</p>}
+        <div className="modal-actions"><span>{profileNickname.trim().length}/20</span><button className="write-btn" disabled={profileBusy||!profile}><CheckCircle2 size={15}/>{profileBusy?'儲存中…':'儲存設定'}</button></div>
+      </form>
+    </section></div>}
 
     {notice&&<div className="toast" role="status"><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="關閉"><X size={16}/></button></div>}
 
