@@ -32,6 +32,9 @@ export default function App() {
   const [activePost,setActivePost]=useState(null), [postComments,setPostComments]=useState([]), [commentBody,setCommentBody]=useState('');
   const [reportTarget,setReportTarget]=useState(null), [reportReason,setReportReason]=useState(reportReasons[0]);
   const [session,setSession]=useState(null), [isAdmin,setIsAdmin]=useState(false), [adminOpen,setAdminOpen]=useState(false);
+  const [authReady,setAuthReady]=useState(false), [authMode,setAuthMode]=useState('login');
+  const [authEmail,setAuthEmail]=useState(''), [authPassword,setAuthPassword]=useState(''), [authCode,setAuthCode]=useState('');
+  const [authBusy,setAuthBusy]=useState(false), [authMessage,setAuthMessage]=useState('');
   const [adminEmail,setAdminEmail]=useState(''), [adminMessage,setAdminMessage]=useState(''), [adminBusy,setAdminBusy]=useState(false);
   const [pendingPosts,setPendingPosts]=useState([]), [pendingComments,setPendingComments]=useState([]), [openReports,setOpenReports]=useState([]);
   const [adminTab,setAdminTab]=useState('posts'), [adminLoading,setAdminLoading]=useState(false);
@@ -77,12 +80,12 @@ export default function App() {
   useEffect(()=>{
     if(!supabase) return;
     let active=true;
-    supabase.from('posts').select('id,category,title,body,author,created_at,likes,comments').eq('status','approved').order('created_at',{ascending:false}).limit(60)
-      .then(({data,error})=>{ if(active && !error && data) setPosts(data); });
-    supabase.auth.getSession().then(({data})=>{if(active) setSession(data.session);});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>setSession(nextSession));
+    supabase.auth.getSession().then(({data})=>{if(active){setSession(data.session);setAuthReady(true);}});
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{setSession(nextSession);setAuthReady(true);});
     return ()=>{active=false;subscription.unsubscribe();};
   },[]);
+
+  useEffect(()=>{ if(session?.user?.id) loadPosts(); },[session?.user?.id]);
 
   useEffect(()=>{
     let active=true;
@@ -137,6 +140,54 @@ export default function App() {
 
   function toggleLike(id){setLiked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
 
+  function validSchoolEmail(email){
+    return /^[^\\s@]+@fhsh\\.khc\\.edu\\.tw$/i.test(email.trim());
+  }
+
+  async function registerStudent(e){
+    e.preventDefault();
+    const email=authEmail.trim().toLowerCase();
+    if(!validSchoolEmail(email)){setAuthMessage('目前僅接受 @fhsh.khc.edu.tw 學校信箱。');return;}
+    if(authPassword.length<8){setAuthMessage('密碼至少需要 8 個字元。');return;}
+    setAuthBusy(true);setAuthMessage('');
+    const {error}=await supabase.auth.signUp({email,password:authPassword,options:{emailRedirectTo:'https://caf-forum-live.vercel.app'}});
+    setAuthBusy(false);
+    if(error){setAuthMessage(error.message||'註冊失敗，請稍後再試。');return;}
+    setAuthMode('verify');
+    setAuthMessage('驗證碼已寄出，請查看學校信箱，並在下方輸入六位數驗證碼。');
+  }
+
+  async function verifyStudentEmail(e){
+    e.preventDefault();
+    const email=authEmail.trim().toLowerCase();
+    if(!/^\\d{6}$/.test(authCode.trim())){setAuthMessage('請輸入六位數驗證碼。');return;}
+    setAuthBusy(true);setAuthMessage('');
+    const {error}=await supabase.auth.verifyOtp({email,token:authCode.trim(),type:'signup'});
+    setAuthBusy(false);
+    if(error){setAuthMessage('驗證失敗：'+(error.message||'請確認驗證碼是否正確或已過期。'));return;}
+    setAuthMessage('信箱驗證成功，正在進入 CAF…');
+    setAuthPassword('');
+  }
+
+  async function loginStudent(e){
+    e.preventDefault();
+    const email=authEmail.trim().toLowerCase();
+    if(!validSchoolEmail(email)){setAuthMessage('目前僅接受 @fhsh.khc.edu.tw 學校信箱。');return;}
+    setAuthBusy(true);setAuthMessage('');
+    const {error}=await supabase.auth.signInWithPassword({email,password:authPassword});
+    setAuthBusy(false);
+    if(error){setAuthMessage('登入失敗：請確認信箱、密碼，並先完成信箱驗證。');return;}
+  }
+
+  async function sendLoginLink(){
+    const email=authEmail.trim().toLowerCase();
+    if(!validSchoolEmail(email)){setAuthMessage('請輸入已註冊的學校信箱。');return;}
+    setAuthBusy(true);setAuthMessage('');
+    const {error}=await supabase.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:'https://caf-forum-live.vercel.app'}});
+    setAuthBusy(false);
+    setAuthMessage(error?'登入連結寄送失敗：'+(error.message||'請稍後再試。'):'登入連結已寄出，請查看學校信箱。');
+  }
+
   async function sendAdminLink(e){
     e.preventDefault();
     const email=adminEmail.trim().toLowerCase();
@@ -175,12 +226,33 @@ export default function App() {
   }
 
   const openAdmin=()=>{setAdminOpen(true);setAdminMessage('');};
+  const isSchoolAccount=validSchoolEmail(session?.user?.email||'');
+  if(!authReady && supabase) return <div className="auth-screen"><div className="auth-card"><div className="brand-mark">c<span>.</span></div><h1>正在確認登入狀態…</h1></div></div>;
+  if(supabase && (!session || !isSchoolAccount)) return <div className="auth-screen"><section className="auth-card">
+    <div className="brand auth-brand"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></div>
+    <span className="eyebrow">A PRIVATE CAMPUS COMMUNITY</span><h1>歡迎來到 CAF</h1>
+    <p className="auth-lead">這是校園限定的匿名論壇。請使用已驗證的學校信箱登入，登入後才能查看論壇內容。</p>
+    {authMode==='verify'?<form onSubmit={verifyStudentEmail}>
+      <label className="field-label">學校信箱</label><input className="text-field" type="email" value={authEmail} readOnly/>
+      <label className="field-label">六位數驗證碼</label><input className="text-field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={authCode} onChange={e=>setAuthCode(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="輸入郵件中的驗證碼" required/>
+      <button className="write-btn auth-submit" disabled={authBusy||authCode.length!==6}>{authBusy?'驗證中…':'驗證信箱並進入'}</button>
+      <button type="button" className="auth-text-btn" onClick={()=>{setAuthMode('register');setAuthMessage('');}}>返回註冊</button>
+    </form>:<form onSubmit={authMode==='register'?registerStudent:loginStudent}>
+      <div className="auth-switch"><button type="button" className={authMode==='login'?'active':''} onClick={()=>{setAuthMode('login');setAuthMessage('');}}>登入</button><button type="button" className={authMode==='register'?'active':''} onClick={()=>{setAuthMode('register');setAuthMessage('');}}>學生註冊</button></div>
+      <label className="field-label">學校信箱</label><input className="text-field" type="email" autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@fhsh.khc.edu.tw" required/>
+      <label className="field-label">密碼</label><input className="text-field" type="password" autoComplete={authMode==='register'?'new-password':'current-password'} minLength={8} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder={authMode==='register'?'至少 8 個字元':'輸入密碼'} required/>
+      <button className="write-btn auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword}>{authBusy?'處理中…':authMode==='register'?'寄送驗證碼':'登入 CAF'}</button>
+      {authMode==='login'&&<button type="button" className="auth-text-btn" disabled={authBusy} onClick={sendLoginLink}>使用學校信箱寄送登入連結（原管理員帳號可使用）</button>}
+    </form>}
+    {authMessage&&<p className="auth-message" role="status">{authMessage}</p>}
+    <p className="auth-foot">登入後仍以匿名方式參與討論。管理員權限由系統名單決定。</p>
+  </section></div>;
 
   return <div className="app-shell">
     <header className="topbar"><div className="topbar-inner">
       <a className="brand" href="#"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></a>
       <nav className={mobileNav?'nav-links open':'nav-links'}>{['探索','熱門話題','使用守則'].map((x,i)=><a key={x} href={i===2?'#guidelines':'#feed'} onClick={()=>setMobileNav(false)}>{x}</a>)}</nav>
-      <div className="top-actions"><span className="anon-pill"><span className="online-dot"/> 匿名模式</span><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)} aria-label="開啟選單"><Menu size={20}/></button><button className="admin-open-btn" onClick={openAdmin}><LockKeyhole size={15}/> 管理員</button><button className="write-btn" onClick={()=>setComposer(true)}><Plus size={17}/> 發佈貼文</button></div>
+      <div className="top-actions"><span className="anon-pill"><span className="online-dot"/> 匿名模式</span><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)} aria-label="開啟選單"><Menu size={20}/></button>{isAdmin&&<button className="admin-open-btn" onClick={openAdmin}><LockKeyhole size={15}/> 管理工作台</button>}<button className="admin-open-btn" onClick={()=>supabase.auth.signOut()}><LogOut size={15}/> 登出</button><button className="write-btn" onClick={()=>setComposer(true)}><Plus size={17}/> 發佈貼文</button></div>
     </div></header>
     <main className="layout">
       <aside className="sidebar">
@@ -240,8 +312,7 @@ export default function App() {
 
     {adminOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAdminOpen(false)}}><section className="composer admin-modal">
       <div className="modal-head"><div><span className="eyebrow">CAF MODERATION</span><h2>管理員工作台</h2></div><button type="button" className="close-btn" onClick={()=>setAdminOpen(false)}><X size={20}/></button></div>
-      {!session?.user?<><p className="admin-intro">管理員請使用學校信箱登入（限 @fhsh.khc.edu.tw）。首次使用可建立登入帳號；完成信箱驗證後，仍需由網站維護者授予管理權限。</p><form onSubmit={sendAdminLink}><label className="field-label">管理員信箱</label><input className="text-field" type="email" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} placeholder="你的學校信箱（@fhsh.khc.edu.tw）" required/><div className="modal-actions"><span>僅管理員帳號可進入審核區</span><button className="write-btn" disabled={adminBusy||!adminEmail.trim()}><Send size={14}/>{adminBusy?'寄送中…':'寄送登入連結'}</button></div></form>{adminMessage&&<p className="admin-message">{adminMessage}</p>}</>
-      :!isAdmin?<div className="admin-setup"><div className="admin-wait-icon"><LockKeyhole size={22}/></div><h3>帳號已登入，等待管理員授權</h3><p>為了避免任何訪客自行取得管理權限，這個帳號需要由系統正式加入管理員名單。請複製下方帳號識別碼傳給網站維護者完成授權。</p><div className="uid-box"><code>{session.user.id}</code><button onClick={()=>{navigator.clipboard?.writeText(session.user.id);setAdminMessage('已複製帳號識別碼。')}}><Copy size={14}/> 複製</button></div>{adminMessage&&<p className="admin-message">{adminMessage}</p>}<button className="secondary-action" onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出帳號</button></div>
+      {!isAdmin?<div className="admin-setup"><div className="admin-wait-icon"><LockKeyhole size={22}/></div><h3>帳號已登入，等待管理員授權</h3><p>為了避免任何訪客自行取得管理權限，這個帳號需要由系統正式加入管理員名單。請複製下方帳號識別碼傳給網站維護者完成授權。</p><div className="uid-box"><code>{session.user.id}</code><button onClick={()=>{navigator.clipboard?.writeText(session.user.id);setAdminMessage('已複製帳號識別碼。')}}><Copy size={14}/> 複製</button></div>{adminMessage&&<p className="admin-message">{adminMessage}</p>}<button className="secondary-action" onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出帳號</button></div>
       :<><div className="admin-status"><span><CheckCircle2 size={15}/> 管理員已驗證</span><button onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出</button></div><div className="admin-tabs"><button className={adminTab==='posts'?'active':''} onClick={()=>setAdminTab('posts')}>待審貼文 <b>{pendingPosts.length}</b></button><button className={adminTab==='comments'?'active':''} onClick={()=>setAdminTab('comments')}>待審留言 <b>{pendingComments.length}</b></button><button className={adminTab==='reports'?'active':''} onClick={()=>setAdminTab('reports')}>檢舉案件 <b>{openReports.length}</b></button></div><div className="admin-toolbar"><span>請確認內容不含霸凌、個資或不當資訊。</span><button onClick={loadAdminData}><RefreshCw size={13}/> 重新整理</button></div><div className="admin-queue">
         {adminLoading&&<div className="queue-empty">載入中…</div>}
         {!adminLoading&&adminTab==='posts'&&(pendingPosts.length===0?<div className="queue-empty">目前沒有待審貼文。</div>:pendingPosts.map(p=><div className="queue-item" key={p.id}><span className="queue-category">{p.category}</span><h3>{p.title}</h3><p>{p.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('posts',p.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('posts',p.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
