@@ -139,11 +139,16 @@ export default function App() {
 
   async function sendAdminLink(e){
     e.preventDefault();
-    if(!supabase || !adminEmail.trim()) return;
+    const email=adminEmail.trim().toLowerCase();
+    if(!supabase || !email) return;
+    if(!/^[^\\s@]+@fhsh\\.khc\\.edu\\.tw$/.test(email)){
+      setAdminMessage('管理員登入僅接受 @fhsh.khc.edu.tw 學校信箱。');
+      return;
+    }
     setAdminBusy(true);setAdminMessage('');
-    const {error}=await supabase.auth.signInWithOtp({email:adminEmail.trim(),options:{emailRedirectTo:'https://caf-forum-live.vercel.app'}});
+    const {error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:'https://caf-forum-live.vercel.app'}});
     setAdminBusy(false);
-    setAdminMessage(error?(error.status===429||error.code==='over_email_send_rate_limit'?'目前郵件寄送次數已達限制，請稍後再試；若持續發生，需設定專用 SMTP 郵件服務。':'登入連結寄送失敗：'+(error.message||'請稍後再試。')):'登入連結已寄出，請到信箱點擊連結，再回到 CAF 正式網站。');
+    setAdminMessage(error?(error.status===429||error.code==='over_email_send_rate_limit'?'目前郵件寄送次數已達限制，請稍後再試；若持續發生，需設定專用 SMTP 郵件服務。':'登入連結寄送失敗：'+(error.message||'請稍後再試。')):'登入驗證連結已寄出。請到學校信箱完成驗證，再回到 CAF 正式網站。驗證後仍須由維護者核准管理員權限。');
   }
 
   async function reviewItem(table,id,status){
@@ -235,7 +240,7 @@ export default function App() {
 
     {adminOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAdminOpen(false)}}><section className="composer admin-modal">
       <div className="modal-head"><div><span className="eyebrow">CAF MODERATION</span><h2>管理員工作台</h2></div><button type="button" className="close-btn" onClick={()=>setAdminOpen(false)}><X size={20}/></button></div>
-      {!session?.user?<><p className="admin-intro">管理員請使用專用信箱登入。首次使用可建立登入帳號；登入後仍需由網站維護者授予管理權限。</p><form onSubmit={sendAdminLink}><label className="field-label">管理員信箱</label><input className="text-field" type="email" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} placeholder="輸入你的信箱" required/><div className="modal-actions"><span>僅管理員帳號可進入審核區</span><button className="write-btn" disabled={adminBusy||!adminEmail.trim()}><Send size={14}/>{adminBusy?'寄送中…':'寄送登入連結'}</button></div></form>{adminMessage&&<p className="admin-message">{adminMessage}</p>}</>
+      {!session?.user?<><p className="admin-intro">管理員請使用學校信箱登入（限 @fhsh.khc.edu.tw）。首次使用可建立登入帳號；完成信箱驗證後，仍需由網站維護者授予管理權限。</p><form onSubmit={sendAdminLink}><label className="field-label">管理員信箱</label><input className="text-field" type="email" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} placeholder="你的學校信箱（@fhsh.khc.edu.tw）" required/><div className="modal-actions"><span>僅管理員帳號可進入審核區</span><button className="write-btn" disabled={adminBusy||!adminEmail.trim()}><Send size={14}/>{adminBusy?'寄送中…':'寄送登入連結'}</button></div></form>{adminMessage&&<p className="admin-message">{adminMessage}</p>}</>
       :!isAdmin?<div className="admin-setup"><div className="admin-wait-icon"><LockKeyhole size={22}/></div><h3>帳號已登入，等待管理員授權</h3><p>為了避免任何訪客自行取得管理權限，這個帳號需要由系統正式加入管理員名單。請複製下方帳號識別碼傳給網站維護者完成授權。</p><div className="uid-box"><code>{session.user.id}</code><button onClick={()=>{navigator.clipboard?.writeText(session.user.id);setAdminMessage('已複製帳號識別碼。')}}><Copy size={14}/> 複製</button></div>{adminMessage&&<p className="admin-message">{adminMessage}</p>}<button className="secondary-action" onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出帳號</button></div>
       :<><div className="admin-status"><span><CheckCircle2 size={15}/> 管理員已驗證</span><button onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出</button></div><div className="admin-tabs"><button className={adminTab==='posts'?'active':''} onClick={()=>setAdminTab('posts')}>待審貼文 <b>{pendingPosts.length}</b></button><button className={adminTab==='comments'?'active':''} onClick={()=>setAdminTab('comments')}>待審留言 <b>{pendingComments.length}</b></button><button className={adminTab==='reports'?'active':''} onClick={()=>setAdminTab('reports')}>檢舉案件 <b>{openReports.length}</b></button></div><div className="admin-toolbar"><span>請確認內容不含霸凌、個資或不當資訊。</span><button onClick={loadAdminData}><RefreshCw size={13}/> 重新整理</button></div><div className="admin-queue">
         {adminLoading&&<div className="queue-empty">載入中…</div>}
