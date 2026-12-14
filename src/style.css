@@ -65,3 +65,20 @@
 .auth-message{font-size:11px;line-height:1.7;color:#8a6b42;background:#fbf6ed;padding:10px 12px;border-radius:8px;margin-top:16px}
 .auth-foot{font-size:10px;line-height:1.8;color:#a0aaa1;border-top:1px solid #eff2ee;padding-top:15px;margin:22px 0 0}
 @media(max-width:480px){.auth-card{padding:25px 21px}.auth-card h1{font-size:24px}}
+
+
+/* Member account settings */
+.account-modal{max-height:min(88vh,760px);overflow:auto}
+.account-info{display:grid;grid-template-columns:1fr 1fr;gap:9px;background:#f5f7f3;border-radius:10px;padding:13px;margin-bottom:18px}
+.account-info>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.account-info>div:first-child{grid-column:1/-1}
+.account-info span{font-size:9px;color:#9aa49b}
+.account-info strong{font-size:11px;color:#526458;overflow-wrap:anywhere}
+.avatar-picker{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.avatar-picker button{border:1px solid #e7ece6;background:#fff;border-radius:9px;padding:9px 3px;display:flex;flex-direction:column;align-items:center;gap:5px;color:#708174;cursor:pointer}
+.avatar-picker button.selected{border-color:#739575;background:#eff5ed;color:#31563e;box-shadow:0 0 0 2px #e5eee2}
+.avatar-picker button span{font-size:21px;line-height:1.3}
+.avatar-picker button small{font-size:8px}
+.account-note{font-size:10px;line-height:1.8;color:#8b978d;background:#f5f7f3;border-radius:8px;padding:10px;margin:13px 0}
+.profile-message{font-size:10px;color:#5f8065;background:#eff5ed;border-radius:8px;padding:9px 11px}
+@media(max-width:480px){.avatar-picker{grid-template-columns:repeat(3,minmax(0,1fr))}.account-info{grid-template-columns:1fr 1fr}}
