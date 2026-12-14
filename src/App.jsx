@@ -141,7 +141,7 @@ export default function App() {
   function toggleLike(id){setLiked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
 
   function validSchoolEmail(email){
-    return /^[^\\s@]+@fhsh\\.khc\\.edu\\.tw$/i.test(email.trim());
+    return /^[^\s@]+@fhsh\.khc\.edu\.tw$/i.test(email.trim());
   }
 
   async function registerStudent(e){
@@ -234,7 +234,7 @@ export default function App() {
     <p className="auth-lead">這是校園限定的匿名論壇。請使用已驗證的學校信箱登入，登入後才能查看論壇內容。</p>
     {authMode==='verify'?<form onSubmit={verifyStudentEmail}>
       <label className="field-label">學校信箱</label><input className="text-field" type="email" value={authEmail} readOnly/>
-      <label className="field-label">六位數驗證碼</label><input className="text-field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={authCode} onChange={e=>setAuthCode(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="輸入郵件中的驗證碼" required/>
+      <label className="field-label">六位數驗證碼</label><input className="text-field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={authCode} onChange={e=>setAuthCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="輸入郵件中的驗證碼" required/>
       <button className="write-btn auth-submit" disabled={authBusy||authCode.length!==6}>{authBusy?'驗證中…':'驗證信箱並進入'}</button>
       <button type="button" className="auth-text-btn" onClick={()=>{setAuthMode('register');setAuthMessage('');}}>返回註冊</button>
     </form>:<form onSubmit={authMode==='register'?registerStudent:loginStudent}>
