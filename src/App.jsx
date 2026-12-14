@@ -227,8 +227,9 @@ export default function App() {
 
   const openAdmin=()=>{setAdminOpen(true);setAdminMessage('');};
   const isSchoolAccount=validSchoolEmail(session?.user?.email||'');
-  if(!authReady && supabase) return <div className="auth-screen"><div className="auth-card"><div className="brand-mark">c<span>.</span></div><h1>正在確認登入狀態…</h1></div></div>;
-  if(supabase && (!session || !isSchoolAccount)) return <div className="auth-screen"><section className="auth-card">
+  if(!supabase) return <div className="auth-screen"><section className="auth-card"><div className="brand-mark">c<span>.</span></div><h1>登入服務暫時無法使用</h1><p className="auth-lead">CAF 尚未連上登入服務，因此目前不會顯示任何論壇內容。請稍後再試或聯絡網站維護者。</p></section></div>;
+  if(!authReady) return <div className="auth-screen"><div className="auth-card"><div className="brand-mark">c<span>.</span></div><h1>正在確認登入狀態…</h1></div></div>;
+  if(!session || !isSchoolAccount) return <div className="auth-screen"><section className="auth-card">
     <div className="brand auth-brand"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></div>
     <span className="eyebrow">A PRIVATE CAMPUS COMMUNITY</span><h1>歡迎來到 CAF</h1>
     <p className="auth-lead">這是校園限定的匿名論壇。請使用已驗證的學校信箱登入，登入後才能查看論壇內容。</p>
