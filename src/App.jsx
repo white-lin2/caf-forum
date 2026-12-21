@@ -178,10 +178,11 @@ export default function App() {
     if(!title.trim()||!body.trim()) return;
     setBusy(true);
     if(!supabase){setNotice('資料庫尚未連線，現在是介面預覽。');setBusy(false);return;}
-    const {error}=await supabase.from('posts').insert({category:postCategory,title:title.trim(),body:body.trim(),author:profile?.nickname||'匿名同學',author_avatar_url:profile?.avatar_url||null,author_avatar_id:profile?.avatar_id||'spark',status:'pending'});
+    const {data:createdPost,error}=await supabase.from('posts').insert({category:postCategory,title:title.trim(),body:body.trim(),author:profile?.nickname||'匿名同學',author_avatar_url:profile?.avatar_url||null,author_avatar_id:profile?.avatar_id||'spark',status:'pending'}).select('id').single();
+    if(error){setBusy(false);setNotice('送出失敗，請稍後再試。');return;}
+    const {error:aiError}=await supabase.functions.invoke('caf-ai-moderate',{body:{target_type:'post',target_id:createdPost.id}});
     setBusy(false);
-    if(error){setNotice('送出失敗，請稍後再試。');return;}
-    setNotice('已送出！貼文通過管理員審核後就會公開。');
+    setNotice(aiError?'已送出！AI 評分暫時未完成，管理員仍會照常人工審核。':'已送出！AI 已完成初步評分，貼文仍須通過管理員審核後才會公開。');
     setTitle('');setBody('');setComposer(false);
   }
 
@@ -189,11 +190,12 @@ export default function App() {
     e.preventDefault();
     if(!activePost || !commentBody.trim() || !supabase) return;
     setBusy(true);
-    const {error}=await supabase.from('post_comments').insert({post_id:activePost.id,body:commentBody.trim(),author:profile?.nickname||'匿名同學',author_avatar_url:profile?.avatar_url||null,author_avatar_id:profile?.avatar_id||'spark',status:'pending'});
+    const {data:createdComment,error}=await supabase.from('post_comments').insert({post_id:activePost.id,body:commentBody.trim(),author:profile?.nickname||'匿名同學',author_avatar_url:profile?.avatar_url||null,author_avatar_id:profile?.avatar_id||'spark',status:'pending'}).select('id').single();
+    if(error){setBusy(false);setNotice('留言送出失敗，請稍後再試。');return;}
+    const {error:aiError}=await supabase.functions.invoke('caf-ai-moderate',{body:{target_type:'comment',target_id:createdComment.id}});
     setBusy(false);
-    if(error){setNotice('留言送出失敗，請稍後再試。');return;}
     setCommentBody('');
-    setNotice('留言已送出，通過審核後就會顯示。');
+    setNotice(aiError?'留言已送出，AI 評分暫時未完成，管理員仍會照常人工審核。':'留言已送出，AI 已完成初步評分，仍會由管理員進行最終審核。');
   }
 
   async function submitReport(e){
