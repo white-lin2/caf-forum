@@ -193,7 +193,7 @@ export default function App() {
     setBusy(true);
     const {error}=await supabase.from('post_reports').insert({target_type:reportTarget.type,target_id:reportTarget.id,reason:reportReason});
     setBusy(false);
-    if(error && error.code==='23505') setNotice('這個項目已收到相同類型的檢舉，管理員會查看。');
+    if(error && error.code==='23505') setNotice('你已經檢舉過這個項目，管理員會查看。');
     else if(error) setNotice('檢舉送出失敗，請稍後再試。');
     else setNotice('檢舉已送出，謝謝你協助維護友善的討論環境。');
     setReportTarget(null);
