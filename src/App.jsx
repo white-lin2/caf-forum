@@ -46,6 +46,7 @@ export default function App() {
   const [accountOpen,setAccountOpen]=useState(false), [profile,setProfile]=useState(null);
   const [profileNickname,setProfileNickname]=useState(''), [profileAvatar,setProfileAvatar]=useState('spark');
   const [profileBusy,setProfileBusy]=useState(false), [profileMessage,setProfileMessage]=useState('');
+  const [avatarUploading,setAvatarUploading]=useState(false);
 
   async function loadPosts() {
     if(!supabase) return;
@@ -245,10 +246,27 @@ export default function App() {
     const nickname=profileNickname.trim();
     if(nickname.length<2||nickname.length>20){setProfileMessage('暱稱需為 2 至 20 個字元。');return;}
     setProfileBusy(true);setProfileMessage('');
-    const {data,error}=await supabase.from('profiles').update({nickname,avatar_id:profileAvatar,updated_at:new Date().toISOString()}).eq('user_id',session.user.id).select('user_id,nickname,avatar_id,avatar_url,created_at').single();
+    const {data,error}=await supabase.from('profiles').update({nickname,avatar_id:profileAvatar,avatar_url:profile?.avatar_url||null,updated_at:new Date().toISOString()}).eq('user_id',session.user.id).select('user_id,nickname,avatar_id,avatar_url,created_at').single();
     setProfileBusy(false);
     if(error){setProfileMessage('儲存失敗，請稍後再試。');return;}
     setProfile(data);setProfileMessage('個人資料已更新。');
+  }
+
+  async function uploadProfileAvatar(file){
+    if(!file) return;
+    const allowedTypes=['image/jpeg','image/png','image/webp'];
+    if(!allowedTypes.includes(file.type)){setProfileMessage('目前只支援 JPG、PNG 或 WebP 圖片。');return;}
+    if(file.size>2*1024*1024){setProfileMessage('圖片大小不可超過 2 MB。');return;}
+    setAvatarUploading(true);setProfileMessage('');
+    const extension=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+    const path=session.user.id+'/'+Date.now()+'.'+extension;
+    const {data:uploaded,error:uploadError}=await supabase.storage.from('avatars').upload(path,file,{contentType:file.type,cacheControl:'3600',upsert:false});
+    if(uploadError){setAvatarUploading(false);setProfileMessage('圖片上傳失敗：'+uploadError.message);return;}
+    const {data:publicData}=supabase.storage.from('avatars').getPublicUrl(uploaded.path);
+    const {data,error}=await supabase.from('profiles').update({avatar_url:publicData.publicUrl,updated_at:new Date().toISOString()}).eq('user_id',session.user.id).select('user_id,nickname,avatar_id,avatar_url,created_at').single();
+    setAvatarUploading(false);
+    if(error){setProfileMessage('圖片已上傳，但個人資料更新失敗，請稍後重試。');return;}
+    setProfile(data);setProfileAvatar(data.avatar_id||'spark');setProfileMessage('自訂頭像已上傳並套用。');
   }
 
   async function reviewItem(table,id,status){
@@ -340,7 +358,7 @@ export default function App() {
       <div className="account-info"><div><span>學校信箱</span><strong>{session.user.email}</strong></div><div><span>信箱狀態</span><strong>已驗證</strong></div><div><span>帳號身分</span><strong>{isAdmin?'管理員':'一般會員'}</strong></div></div>
       <form onSubmit={saveProfile}>
         <label className="field-label">公開暱稱</label><input className="text-field" maxLength={20} minLength={2} value={profileNickname} onChange={e=>setProfileNickname(e.target.value)} placeholder="輸入 2 至 20 個字元" required/>
-        <label className="field-label">選擇純色頭像</label><div className="avatar-picker">{avatarChoices.map(a=><button type="button" key={a.id} className={profileAvatar===a.id?'selected':''} onClick={()=>setProfileAvatar(a.id)} aria-label={a.label} aria-pressed={profileAvatar===a.id}><span className="avatar-swatch" style={{backgroundColor:a.color}}/><small>{a.label}</small></button>)}</div>
+        <label className="field-label">選擇頭像</label>{profile?.avatar_url?<div className="custom-avatar-preview"><img src={profile.avatar_url} alt="目前自訂頭像"/></div>:null}<div className="avatar-picker">{avatarChoices.map(a=><button type="button" key={a.id} className={!profile?.avatar_url&&profileAvatar===a.id?'selected':''} onClick={()=>{setProfileAvatar(a.id);if(profile?.avatar_url)setProfile({...profile,avatar_url:null});}} aria-label={a.label} aria-pressed={!profile?.avatar_url&&profileAvatar===a.id}><span className="avatar-swatch" style={{backgroundColor:a.color}}/><small>{a.label}</small></button>)}</div><label className="field-label avatar-upload-label">或自行上傳圖片</label><input className="avatar-file-input" type="file" accept="image/jpeg,image/png,image/webp" disabled={avatarUploading} onChange={e=>{uploadProfileAvatar(e.target.files?.[0]);e.target.value='';}}/><p className="account-note">支援 JPG、PNG、WebP，檔案上限 2 MB。上傳後會立即套用。</p>
         <p className="account-note">暱稱與純色頭像會作為論壇上的公開識別；學校信箱不會公開顯示。</p>
         {profileMessage&&<p className="profile-message" role="status">{profileMessage}</p>}
         <div className="modal-actions"><span>{profileNickname.trim().length}/20</span><button className="write-btn" disabled={profileBusy||!profile}><CheckCircle2 size={15}/>{profileBusy?'儲存中…':'儲存設定'}</button></div>
