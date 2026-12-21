@@ -39,6 +39,8 @@ export default function App() {
   const [sort,setSort]=useState('最新'), [query,setQuery]=useState('');
   const [composer,setComposer]=useState(false), [title,setTitle]=useState(''), [body,setBody]=useState(''), [postCategory,setPostCategory]=useState('校園日常');
   const [liked,setLiked]=useState([]), [busy,setBusy]=useState(false), [notice,setNotice]=useState('');
+  const [postsLoading,setPostsLoading]=useState(false), [hasMorePosts,setHasMorePosts]=useState(false), [likeBusy,setLikeBusy]=useState(false);
+  const POSTS_PAGE_SIZE=30;
   const [mobileNav,setMobileNav]=useState(false);
   const [activePost,setActivePost]=useState(null), [postComments,setPostComments]=useState([]), [commentBody,setCommentBody]=useState('');
   const [reportTarget,setReportTarget]=useState(null), [reportReason,setReportReason]=useState(reportReasons[0]);
@@ -65,9 +67,30 @@ export default function App() {
   }
 
   async function loadPosts() {
-    if(!supabase) return;
-    const {data,error}=await supabase.from('posts').select('id,category,title,body,author,author_avatar_url,author_avatar_id,created_at,likes,comments').eq('status','approved').order('created_at',{ascending:false}).limit(60);
-    if(!error && data) setPosts(data);
+    if(!supabase || postsLoading) return;
+    setPostsLoading(true);
+    const {data,error}=await supabase.from('posts').select('id,category,title,body,author,author_avatar_url,author_avatar_id,created_at,likes,comments').eq('status','approved').order('created_at',{ascending:false}).range(0,POSTS_PAGE_SIZE-1);
+    setPostsLoading(false);
+    if(error){setNotice('貼文載入失敗，請稍後重新整理。');return;}
+    setPosts(data||[]);
+    setHasMorePosts((data||[]).length===POSTS_PAGE_SIZE);
+  }
+
+  async function loadMorePosts() {
+    if(!supabase || postsLoading || !hasMorePosts) return;
+    setPostsLoading(true);
+    const from=posts.length;
+    const {data,error}=await supabase.from('posts').select('id,category,title,body,author,author_avatar_url,author_avatar_id,created_at,likes,comments').eq('status','approved').order('created_at',{ascending:false}).range(from,from+POSTS_PAGE_SIZE-1);
+    setPostsLoading(false);
+    if(error){setNotice('載入更多貼文失敗，請稍後再試。');return;}
+    setPosts(old=>[...old,...(data||[]).filter(item=>!old.some(existing=>existing.id===item.id))]);
+    setHasMorePosts((data||[]).length===POSTS_PAGE_SIZE);
+  }
+
+  async function loadLikedPosts(userId) {
+    if(!supabase || !userId) {setLiked([]);return;}
+    const {data,error}=await supabase.from('post_likes').select('post_id').eq('user_id',userId);
+    if(!error) setLiked((data||[]).map(row=>row.post_id));
   }
 
   async function loadComments(postId) {
@@ -110,7 +133,7 @@ export default function App() {
     return ()=>{active=false;subscription.unsubscribe();};
   },[]);
 
-  useEffect(()=>{ if(session?.user?.id){loadPosts();loadCategories();} },[session?.user?.id]);
+  useEffect(()=>{ if(session?.user?.id){loadPosts();loadCategories();loadLikedPosts(session.user.id);} else {setPosts(seed);setLiked([]);setHasMorePosts(false);} },[session?.user?.id]);
 
   useEffect(()=>{
     let active=true;
@@ -176,7 +199,19 @@ export default function App() {
     setReportTarget(null);
   }
 
-  function toggleLike(id){setLiked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
+  async function toggleLike(id){
+    if(likeBusy) return;
+    if(!supabase || String(id).startsWith('sample-')) {setLiked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);return;}
+    setLikeBusy(true);
+    const alreadyLiked=liked.includes(id);
+    const result=alreadyLiked
+      ? await supabase.from('post_likes').delete().eq('post_id',id).eq('user_id',session.user.id)
+      : await supabase.from('post_likes').insert({post_id:id,user_id:session.user.id});
+    setLikeBusy(false);
+    if(result.error){setNotice(result.error.code==='23505'?'你已經對這篇貼文按過喜歡了。':'更新喜歡狀態失敗，請稍後再試。');if(result.error.code==='23505') await loadLikedPosts(session.user.id);return;}
+    setLiked(old=>alreadyLiked?old.filter(x=>x!==id):[...old,id]);
+    setPosts(old=>old.map(post=>post.id===id?{...post,likes:Math.max(0,(post.likes||0)+(alreadyLiked?-1:1))}:post));
+  }
 
   function validSchoolEmail(email){
     return /^[^\s@]+@fhsh\.khc\.edu\.tw$/i.test(email.trim());
@@ -413,19 +448,19 @@ export default function App() {
       </aside>
       <section className="feed" id="feed">
         <div className="welcome"><div><div className="eyebrow"><span/> YOUR CAMPUS, YOUR VOICE</div><h1>校園大小事，<em>放心聊。</em></h1><p>一個不必透露身分，也能自在交流的地方。</p></div><div className="welcome-art"><div className="art-circle"><Coffee size={36}/></div><span className="art-spark">✳</span><span className="art-star">✦</span></div></div>
-        <div className="feed-toolbar"><div className="feed-heading"><h2>校園廣場</h2><span className="post-count">{visible.length} 篇貼文</span></div><div className="toolbar-controls"><label className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜尋標題或內文…" aria-label="搜尋貼文標題或內文"/>{query&&<button type="button" className="search-clear" aria-label="清除搜尋" onClick={()=>setQuery('')}><X size={13}/></button>}</label><div className="sort-switch"><button className={sort==='最新'?'selected':''} onClick={()=>setSort('最新')}><Clock3 size={14}/> 最新</button><button className={sort==='熱門'?'selected':''} onClick={()=>setSort('熱門')}><Flame size={14}/> 熱門</button></div></div></div>
+        <div className="feed-toolbar"><div className="feed-heading"><h2>校園廣場</h2><span className="post-count">顯示 {visible.length} 篇 · 已載入 {posts.length} 篇</span></div><div className="toolbar-controls"><label className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜尋標題或內文…" aria-label="搜尋貼文標題或內文"/>{query&&<button type="button" className="search-clear" aria-label="清除搜尋" onClick={()=>setQuery('')}><X size={13}/></button>}</label><div className="sort-switch"><button className={sort==='最新'?'selected':''} onClick={()=>setSort('最新')}><Clock3 size={14}/> 最新</button><button className={sort==='熱門'?'selected':''} onClick={()=>setSort('熱門')}><Flame size={14}/> 熱門</button></div></div></div>
         <div className="category-chips">{categories.map(c=><button key={c} className={category===c?'chip active':'chip'} onClick={()=>setCategory(c)}>{c}</button>)}</div>
         {!supabase && <div className="preview-banner"><Info size={16}/><span>目前為預覽模式：貼文展示為範例資料，資料庫連線完成後才會開放正式互動。</span></div>}
         <div className="post-list">{visible.map((p,i)=><article className="post-card" key={p.id}>
           <div className="post-top"><span className="post-category"><Hash size={12}/>{p.category}</span><span className="post-time">{prettyTime(p.created_at)}</span></div>
           <h3>{p.title}</h3><p className="post-body">{p.body}</p>
           <div className="post-bottom"><div className="author"><AuthorAvatar url={p.author_avatar_url} id={p.author_avatar_id}/><span>{p.author||'匿名同學'}</span></div><div className="post-actions">
-            <button className={liked.includes(p.id)?'liked':''} onClick={()=>toggleLike(p.id)}><Heart size={16} fill={liked.includes(p.id)?'currentColor':'none'}/>{(p.likes||0)+(liked.includes(p.id)?1:0)}</button>
+            <button className={liked.includes(p.id)?'liked':''} onClick={()=>toggleLike(p.id)} disabled={likeBusy}><Heart size={16} fill={liked.includes(p.id)?'currentColor':'none'}/>{(p.likes||0)+(liked.includes(p.id)?1:0)}</button>
             <button onClick={()=>setActivePost(p)}><MessageCircle size={16}/>{p.comments||0}</button>
             {!String(p.id).startsWith('sample-')&&<button aria-label="檢舉貼文" title="檢舉貼文" onClick={()=>{setReportTarget({type:'post',id:p.id});setReportReason(reportReasons[0]);}}><Flag size={15}/></button>}
           </div></div>
         </article>)}
-        {visible.length===0&&<div className="empty-state"><Search size={26}/><strong>{query.trim()||category!=='全部貼文'?'沒有找到符合的貼文':'目前還沒有公開貼文'}</strong><span>{query.trim()||category!=='全部貼文'?'試試其他關鍵字或分類吧。':'成為第一個分享校園日常的人吧！'}</span>{(query||category!=='全部貼文')&&<button className="empty-reset-btn" onClick={()=>{setQuery('');setCategory('全部貼文');}}>清除搜尋與分類</button>}</div>}</div>
+        {visible.length===0&&<div className="empty-state"><Search size={26}/><strong>{query.trim()||category!=='全部貼文'?'沒有找到符合的貼文':'目前還沒有公開貼文'}</strong><span>{query.trim()||category!=='全部貼文'?'試試其他關鍵字或分類吧。':'成為第一個分享校園日常的人吧！'}</span>{(query||category!=='全部貼文')&&<button className="empty-reset-btn" onClick={()=>{setQuery('');setCategory('全部貼文');}}>清除搜尋與分類</button>}</div>}{hasMorePosts&&<button className="load-more-btn" onClick={loadMorePosts} disabled={postsLoading}>{postsLoading?'載入中…':'載入更多貼文'}</button>}</div>
         <footer className="feed-footer">CAF © 2026 <span>讓每個聲音，都有安心的角落。</span></footer>
       </section>
       <aside className="right-rail"><div className="rail-card prompt-card"><div className="rail-icon"><Sparkles size={18}/></div><span className="rail-kicker">A LITTLE PROMPT</span><h3>今天有什麼<br/>想分享的？</h3><p>一個問題、一件小事，或只是想找人聊聊。</p><button onClick={()=>setComposer(true)}>寫下第一篇貼文 <Plus size={15}/></button></div><div className="rail-card trend-card"><div className="rail-title"><Flame size={16}/> 大家在聊</div>{['期中考生存指南','社團博覽會','午餐吃什麼','圖書館自習團'].map((t,i)=><button key={t} onClick={()=>setQuery(t)}><span>0{i+1}</span>{t}<ChevronDown size={13}/></button>)}</div><div className="rail-quote">“<br/>這裡沒有標準答案，<br/>只有願意分享的你。<div>— CAF COMMUNITY</div></div></aside>
