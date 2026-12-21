@@ -18,7 +18,7 @@ const seed = [
 ];
 const categories = ['全部貼文','校園日常','課業求救','求推薦','心情樹洞','活動情報','閒聊'];
 const reportReasons = ['霸凌或人身攻擊','個人資料或隱私','仇恨或歧視','不實或誤導內容','垃圾訊息','其他'];
-const avatarChoices = [{id:'spark',label:'星光',symbol:'✳'},{id:'cloud',label:'雲朵',symbol:'☁'},{id:'moon',label:'月亮',symbol:'☾'},{id:'leaf',label:'葉子',symbol:'❧'},{id:'coffee',label:'咖啡',symbol:'☕'},{id:'star',label:'星星',symbol:'✦'}];
+const avatarChoices = [{id:'spark',label:'森林綠',color:'#315c46'},{id:'cloud',label:'海霧藍',color:'#6b91b8'},{id:'moon',label:'薰衣草紫',color:'#9b8bb8'},{id:'leaf',label:'珊瑚橘',color:'#d98f83'},{id:'coffee',label:'奶油黃',color:'#d8b75e'},{id:'star',label:'霧灰藍',color:'#7b8b95'}];
 const prettyTime = (value) => {
   const mins=Math.max(1,Math.floor((Date.now()-new Date(value).getTime())/60000));
   return mins<60 ? mins+' 分鐘前' : mins<1440 ? Math.floor(mins/60)+' 小時前' : Math.floor(mins/1440)+' 天前';
@@ -36,7 +36,11 @@ export default function App() {
   const [authReady,setAuthReady]=useState(false), [authMode,setAuthMode]=useState('login');
   const [authEmail,setAuthEmail]=useState(''), [authPassword,setAuthPassword]=useState(''), [authCode,setAuthCode]=useState('');
   const [authBusy,setAuthBusy]=useState(false), [authMessage,setAuthMessage]=useState('');
-  const [adminEmail,setAdminEmail]=useState(''), [adminMessage,setAdminMessage]=useState(''), [adminBusy,setAdminBusy]=useState(false);
+  const [adminMessage,setAdminMessage]=useState('');
+  const [passwordRecovery,setPasswordRecovery]=useState(()=>typeof window!=='undefined'&&window.location.hash.includes('type=recovery'));
+  const [recoveryPassword,setRecoveryPassword]=useState(''), [recoveryConfirm,setRecoveryConfirm]=useState('');
+  const [accountCurrentPassword,setAccountCurrentPassword]=useState(''), [accountNewPassword,setAccountNewPassword]=useState(''), [accountConfirmPassword,setAccountConfirmPassword]=useState('');
+  const [passwordBusy,setPasswordBusy]=useState(false), [passwordMessage,setPasswordMessage]=useState('');
   const [pendingPosts,setPendingPosts]=useState([]), [pendingComments,setPendingComments]=useState([]), [openReports,setOpenReports]=useState([]);
   const [adminTab,setAdminTab]=useState('posts'), [adminLoading,setAdminLoading]=useState(false);
   const [accountOpen,setAccountOpen]=useState(false), [profile,setProfile]=useState(null);
@@ -85,7 +89,7 @@ export default function App() {
     if(!supabase) return;
     let active=true;
     supabase.auth.getSession().then(({data})=>{if(active){setSession(data.session);setAuthReady(true);}});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{setSession(nextSession);setAuthReady(true);});
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,nextSession)=>{setSession(nextSession);setAuthReady(true);if(event==='PASSWORD_RECOVERY')setPasswordRecovery(true);});
     return ()=>{active=false;subscription.unsubscribe();};
   },[]);
 
@@ -159,11 +163,15 @@ export default function App() {
     return /^[^\s@]+@fhsh\.khc\.edu\.tw$/i.test(email.trim());
   }
 
+  function validPassword(password){
+    return password.length>=10 && /[A-Za-z]/.test(password) && /\d/.test(password);
+  }
+
   async function registerStudent(e){
     e.preventDefault();
     const email=authEmail.trim().toLowerCase();
     if(!validSchoolEmail(email)){setAuthMessage('目前僅接受 @fhsh.khc.edu.tw 學校信箱。');return;}
-    if(authPassword.length<8){setAuthMessage('密碼至少需要 8 個字元。');return;}
+    if(!validPassword(authPassword)){setAuthMessage('密碼至少 10 個字元，並須包含英文字母與數字。');return;}
     setAuthBusy(true);setAuthMessage('');
     const {error}=await supabase.auth.signUp({email,password:authPassword,options:{emailRedirectTo:'https://caf-forum-live.vercel.app'}});
     setAuthBusy(false);
@@ -203,18 +211,42 @@ export default function App() {
     setAuthMessage(error?'登入連結寄送失敗：'+(error.message||'請稍後再試。'):'登入連結已寄出，請查看學校信箱。');
   }
 
-  async function sendAdminLink(e){
+  async function sendPasswordReset(e){
     e.preventDefault();
-    const email=adminEmail.trim().toLowerCase();
-    if(!supabase || !email) return;
-    if(!/^[^\\s@]+@fhsh\\.khc\\.edu\\.tw$/.test(email)){
-      setAdminMessage('管理員登入僅接受 @fhsh.khc.edu.tw 學校信箱。');
-      return;
-    }
-    setAdminBusy(true);setAdminMessage('');
-    const {error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:'https://caf-forum-live.vercel.app'}});
-    setAdminBusy(false);
-    setAdminMessage(error?(error.status===429||error.code==='over_email_send_rate_limit'?'目前郵件寄送次數已達限制，請稍後再試；若持續發生，需設定專用 SMTP 郵件服務。':'登入連結寄送失敗：'+(error.message||'請稍後再試。')):'登入驗證連結已寄出。請到學校信箱完成驗證，再回到 CAF 正式網站。驗證後仍須由維護者核准管理員權限。');
+    const email=authEmail.trim().toLowerCase();
+    if(!validSchoolEmail(email)){setAuthMessage('請輸入已註冊的學校信箱。');return;}
+    setAuthBusy(true);setAuthMessage('');
+    const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:'https://caf-forum-live.vercel.app/'});
+    setAuthBusy(false);
+    setAuthMessage(error?'重設郵件寄送失敗：'+(error.message||'請稍後再試。'):'重設密碼郵件已寄出。請開啟信件中的連結，回到 CAF 設定新密碼。若這是管理員帳號首次設定密碼，也請使用這個流程。');
+  }
+
+  async function completePasswordRecovery(e){
+    e.preventDefault();
+    if(!validPassword(recoveryPassword)){setAuthMessage('密碼至少 10 個字元，並須包含英文字母與數字。');return;}
+    if(recoveryPassword!==recoveryConfirm){setAuthMessage('兩次輸入的密碼不一致。');return;}
+    setAuthBusy(true);setAuthMessage('');
+    const {error}=await supabase.auth.updateUser({password:recoveryPassword});
+    setAuthBusy(false);
+    if(error){setAuthMessage('密碼更新失敗：'+(error.message||'請重新寄送重設郵件。'));return;}
+    setPasswordRecovery(false);setRecoveryPassword('');setRecoveryConfirm('');
+    window.history.replaceState({},document.title,window.location.pathname);
+    setAuthMessage('密碼已設定完成，之後可使用學校信箱與新密碼登入。');
+  }
+
+  async function updateAccountPassword(e){
+    e.preventDefault();
+    if(!accountCurrentPassword){setPasswordMessage('請先輸入目前密碼。');return;}
+    if(!validPassword(accountNewPassword)){setPasswordMessage('新密碼至少 10 個字元，並須包含英文字母與數字。');return;}
+    if(accountNewPassword!==accountConfirmPassword){setPasswordMessage('兩次輸入的新密碼不一致。');return;}
+    setPasswordBusy(true);setPasswordMessage('');
+    const {error:verifyError}=await supabase.auth.signInWithPassword({email:session.user.email,password:accountCurrentPassword});
+    if(verifyError){setPasswordBusy(false);setPasswordMessage('目前密碼不正確；若尚未設定過密碼，請先登出後使用「忘記密碼／首次設定密碼」。');return;}
+    const {error}=await supabase.auth.updateUser({password:accountNewPassword});
+    setPasswordBusy(false);
+    if(error){setPasswordMessage('密碼更新失敗：'+(error.message||'請稍後再試。'));return;}
+    setAccountCurrentPassword('');setAccountNewPassword('');setAccountConfirmPassword('');
+    setPasswordMessage('密碼已更新。下次請使用新密碼登入。');
   }
 
   async function saveProfile(e){
@@ -253,13 +285,14 @@ export default function App() {
 
   const openAdmin=()=>{setAdminOpen(true);setAdminMessage('');};
   const isSchoolAccount=validSchoolEmail(session?.user?.email||'') && !!session?.user?.email_confirmed_at;
+  if(passwordRecovery) return <div className="auth-screen"><section className="auth-card"><div className="brand auth-brand"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></div><h1>設定新密碼</h1><p className="auth-lead">請設定至少 10 個字元，並包含英文字母與數字的新密碼。</p><form onSubmit={completePasswordRecovery}><label className="field-label">新密碼</label><input className="text-field" type="password" autoComplete="new-password" minLength={10} value={recoveryPassword} onChange={e=>setRecoveryPassword(e.target.value)} required/><label className="field-label">再次輸入新密碼</label><input className="text-field" type="password" autoComplete="new-password" minLength={10} value={recoveryConfirm} onChange={e=>setRecoveryConfirm(e.target.value)} required/><button className="write-btn auth-submit" disabled={authBusy||!recoveryPassword||!recoveryConfirm}>{authBusy?'更新中…':'確認並設定密碼'}</button></form>{authMessage&&<p className="auth-message" role="status">{authMessage}</p>}</section></div>;
   if(!supabase) return <div className="auth-screen"><section className="auth-card"><div className="brand-mark">c<span>.</span></div><h1>登入服務暫時無法使用</h1><p className="auth-lead">CAF 尚未連上登入服務，因此目前不會顯示任何論壇內容。請稍後再試或聯絡網站維護者。</p></section></div>;
   if(!authReady) return <div className="auth-screen"><div className="auth-card"><div className="brand-mark">c<span>.</span></div><h1>正在確認登入狀態…</h1></div></div>;
   if(!session || !isSchoolAccount) return <div className="auth-screen"><section className="auth-card">
     <div className="brand auth-brand"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></div>
     <span className="eyebrow">A PRIVATE CAMPUS COMMUNITY</span><h1>歡迎來到 CAF</h1>
     <p className="auth-lead">這是校園限定的匿名論壇。請使用已驗證的學校信箱登入，登入後才能查看論壇內容。</p>
-    {authMode==='verify'?<form onSubmit={verifyStudentEmail}>
+    {authMode==='forgot'?<form onSubmit={sendPasswordReset}><label className="field-label">學校信箱</label><input className="text-field" type="email" autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@fhsh.khc.edu.tw" required/><button className="write-btn auth-submit" disabled={authBusy||!authEmail.trim()}>{authBusy?'寄送中…':'寄送密碼設定郵件'}</button><button type="button" className="auth-text-btn" onClick={()=>{setAuthMode('login');setAuthMessage('');}}>返回登入</button></form>:authMode==='verify'?<form onSubmit={verifyStudentEmail}>
       <label className="field-label">學校信箱</label><input className="text-field" type="email" value={authEmail} readOnly/>
       <label className="field-label">六位數驗證碼</label><input className="text-field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={authCode} onChange={e=>setAuthCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="輸入郵件中的驗證碼" required/>
       <button className="write-btn auth-submit" disabled={authBusy||authCode.length!==6}>{authBusy?'驗證中…':'驗證信箱並進入'}</button>
@@ -267,9 +300,9 @@ export default function App() {
     </form>:<form onSubmit={authMode==='register'?registerStudent:loginStudent}>
       <div className="auth-switch"><button type="button" className={authMode==='login'?'active':''} onClick={()=>{setAuthMode('login');setAuthMessage('');}}>登入</button><button type="button" className={authMode==='register'?'active':''} onClick={()=>{setAuthMode('register');setAuthMessage('');}}>學生註冊</button></div>
       <label className="field-label">學校信箱</label><input className="text-field" type="email" autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@fhsh.khc.edu.tw" required/>
-      <label className="field-label">密碼</label><input className="text-field" type="password" autoComplete={authMode==='register'?'new-password':'current-password'} minLength={8} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder={authMode==='register'?'至少 8 個字元':'輸入密碼'} required/>
+      <label className="field-label">密碼</label><input className="text-field" type="password" autoComplete={authMode==='register'?'new-password':'current-password'} minLength={authMode==='register'?10:1} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder={authMode==='register'?'至少 10 個字元，含英文字母與數字':'輸入密碼'} required/>
       <button className="write-btn auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword}>{authBusy?'處理中…':authMode==='register'?'寄送驗證碼':'登入 CAF'}</button>
-      {authMode==='login'&&<button type="button" className="auth-text-btn" disabled={authBusy} onClick={sendLoginLink}>使用學校信箱寄送登入連結（原管理員帳號可使用）</button>}
+      {authMode==='login'&&<><button type="button" className="auth-text-btn" disabled={authBusy} onClick={()=>{setAuthMode('forgot');setAuthMessage('');}}>忘記密碼／首次設定密碼</button><button type="button" className="auth-text-btn" disabled={authBusy} onClick={sendLoginLink}>改用學校信箱登入連結</button></>}
     </form>}
     {authMessage&&<p className="auth-message" role="status">{authMessage}</p>}
     <p className="auth-foot">登入後仍以匿名方式參與討論。管理員權限由系統名單決定。</p>
@@ -316,11 +349,12 @@ export default function App() {
       <div className="account-info"><div><span>學校信箱</span><strong>{session.user.email}</strong></div><div><span>信箱狀態</span><strong>已驗證</strong></div><div><span>帳號身分</span><strong>{isAdmin?'管理員':'一般會員'}</strong></div></div>
       <form onSubmit={saveProfile}>
         <label className="field-label">公開暱稱</label><input className="text-field" maxLength={20} minLength={2} value={profileNickname} onChange={e=>setProfileNickname(e.target.value)} placeholder="輸入 2 至 20 個字元" required/>
-        <label className="field-label">選擇系統頭像</label><div className="avatar-picker">{avatarChoices.map(a=><button type="button" key={a.id} className={profileAvatar===a.id?'selected':''} onClick={()=>setProfileAvatar(a.id)} aria-label={a.label}><span>{a.symbol}</span><small>{a.label}</small></button>)}</div>
-        <p className="account-note">暱稱與頭像會作為論壇上的公開識別；學校信箱不會公開顯示。自行上傳頭像功能將在下一階段加入。</p>
+        <label className="field-label">選擇純色頭像</label><div className="avatar-picker">{avatarChoices.map(a=><button type="button" key={a.id} className={profileAvatar===a.id?'selected':''} onClick={()=>setProfileAvatar(a.id)} aria-label={a.label} aria-pressed={profileAvatar===a.id}><span className="avatar-swatch" style={{backgroundColor:a.color}}/><small>{a.label}</small></button>)}</div>
+        <p className="account-note">暱稱與純色頭像會作為論壇上的公開識別；學校信箱不會公開顯示。</p>
         {profileMessage&&<p className="profile-message" role="status">{profileMessage}</p>}
         <div className="modal-actions"><span>{profileNickname.trim().length}/20</span><button className="write-btn" disabled={profileBusy||!profile}><CheckCircle2 size={15}/>{profileBusy?'儲存中…':'儲存設定'}</button></div>
       </form>
+      <div className="password-settings"><div className="password-settings-heading"><strong>帳號密碼</strong><span>更改目前登入帳號的密碼</span></div><form onSubmit={updateAccountPassword}><label className="field-label">目前密碼</label><input className="text-field" type="password" autoComplete="current-password" value={accountCurrentPassword} onChange={e=>setAccountCurrentPassword(e.target.value)} required/><label className="field-label">新密碼</label><input className="text-field" type="password" autoComplete="new-password" minLength={10} value={accountNewPassword} onChange={e=>setAccountNewPassword(e.target.value)} required/><label className="field-label">再次輸入新密碼</label><input className="text-field" type="password" autoComplete="new-password" minLength={10} value={accountConfirmPassword} onChange={e=>setAccountConfirmPassword(e.target.value)} required/><p className="account-note">至少 10 個字元，並包含英文字母與數字。請勿重複使用其他網站的密碼。</p>{passwordMessage&&<p className="profile-message" role="status">{passwordMessage}</p>}<button className="write-btn auth-submit" disabled={passwordBusy||!accountCurrentPassword||!accountNewPassword||!accountConfirmPassword}>{passwordBusy?'更新中…':'更新密碼'}</button></form></div>
     </section></div>}
 
     {notice&&<div className="toast" role="status"><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="關閉"><X size={16}/></button></div>}
