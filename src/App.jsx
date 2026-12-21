@@ -410,11 +410,18 @@ export default function App() {
     await loadAdminData();
   }
 
+  async function processReportGroup(report,status){
+    const {error}=await supabase.from('post_reports').update({status}).eq('target_type',report.target_type).eq('target_id',report.target_id).eq('status','open');
+    if(error){setNotice('檢舉批次處理失敗，請稍後再試。');return;}
+    setNotice(status==='resolved'?'此內容的檢舉已全部結案。':'此內容的檢舉已全部標記為不成立。');
+    await loadAdminData();
+  }
+
   async function takeDownReported(report){
     const table=report.target_type==='post'?'posts':'post_comments';
     const {error}=await supabase.from(table).update({status:'rejected'}).eq('id',report.target_id);
     if(error){setNotice('內容下架失敗，請確認管理員權限。');return;}
-    await processReport(report.id,'resolved');
+    await processReportGroup(report,'resolved');
     await loadPosts();
   }
 
