@@ -61,7 +61,7 @@ export default function App() {
   async function loadCategories(){
     if(!supabase || !session?.user?.id) return;
     const {data,error}=await supabase.from('post_categories').select('id,name,sort_order,is_active').order('sort_order',{ascending:true}).order('name');
-    if(!error && data?.length) setCategoryRows(data);
+    if(!error && data?.length) setCategoryRows(data.map(row=>({...row,originalName:row.name})));
   }
 
   async function loadPosts() {
@@ -307,7 +307,7 @@ export default function App() {
   async function saveCategory(row){
     const name=(row.name||'').trim();
     if(!name || name.length>24){setNotice('板塊名稱需為 1 至 24 個字元。');return;}
-    const previousName=categoryRows.find(x=>x.id===row.id)?.name;
+    const previousName=row.originalName||categoryRows.find(x=>x.id===row.id)?.originalName||row.name;
     if(!previousName){setNotice('找不到原本的板塊資料，請重新整理。');return;}
     if(name===previousName){setNotice('板塊名稱沒有變更。');return;}
     const {error:postsError}=await supabase.from('posts').update({category:name}).eq('category',previousName);
