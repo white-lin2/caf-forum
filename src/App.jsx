@@ -455,7 +455,7 @@ export default function App() {
           <div className="post-top"><span className="post-category"><Hash size={12}/>{p.category}</span><span className="post-time">{prettyTime(p.created_at)}</span></div>
           <h3>{p.title}</h3><p className="post-body">{p.body}</p>
           <div className="post-bottom"><div className="author"><AuthorAvatar url={p.author_avatar_url} id={p.author_avatar_id}/><span>{p.author||'匿名同學'}</span></div><div className="post-actions">
-            <button className={liked.includes(p.id)?'liked':''} onClick={()=>toggleLike(p.id)} disabled={likeBusy}><Heart size={16} fill={liked.includes(p.id)?'currentColor':'none'}/>{(p.likes||0)+(liked.includes(p.id)?1:0)}</button>
+            <button className={liked.includes(p.id)?'liked':''} onClick={()=>toggleLike(p.id)} disabled={likeBusy}><Heart size={16} fill={liked.includes(p.id)?'currentColor':'none'}/>{p.likes||0}</button>
             <button onClick={()=>setActivePost(p)}><MessageCircle size={16}/>{p.comments||0}</button>
             {!String(p.id).startsWith('sample-')&&<button aria-label="檢舉貼文" title="檢舉貼文" onClick={()=>{setReportTarget({type:'post',id:p.id});setReportReason(reportReasons[0]);}}><Flag size={15}/></button>}
           </div></div>
