@@ -332,9 +332,13 @@ export default function App() {
   }
 
   async function reviewItem(table,id,status){
+    const current=(table==='posts'?pendingPosts:pendingComments).find(x=>x.id===id);
     const {error}=await supabase.from(table).update({status}).eq('id',id);
     if(error){setNotice('操作失敗，請確認管理員權限。');return;}
-    setNotice(status==='approved'?'已通過審核。':'已退回內容。');
+    if(current && ['reported_hidden','reported_final'].includes(current.status)){
+      await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',table==='posts'?'post':'comment').eq('target_id',id).eq('status','open');
+    }
+    setNotice(status==='approved'?'已通過審核並記錄覆核次數。':'已退回內容並記錄審核結果。');
     await loadAdminData();
     await loadPosts();
   }
