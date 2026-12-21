@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import {
   MessageCircle, Heart, Search, Plus, Sparkles, Flame, Clock3, ShieldCheck,
   Coffee, X, Send, Menu, ChevronDown, Hash, Info, Flag, LockKeyhole,
-  CheckCircle2, CircleAlert, LogOut, Copy, RefreshCw, UserRound
+  CheckCircle2, CircleAlert, LogOut, Copy, RefreshCw, UserRound, ArrowUp, ArrowDown
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -310,6 +310,19 @@ export default function App() {
     setNotice('板塊名稱已更新。');await loadCategories();
   }
 
+  async function moveCategory(row,direction){
+    const ordered=categoryRows.filter(x=>x.is_active).sort((a,b)=>a.sort_order-b.sort_order);
+    const index=ordered.findIndex(x=>x.id===row.id);
+    const target=ordered[index+direction];
+    if(index<0 || !target) return;
+    const {error:firstError}=await supabase.from('post_categories').update({sort_order:target.sort_order}).eq('id',row.id);
+    if(firstError){setNotice('調整板塊順序失敗，請稍後再試。');return;}
+    const {error:secondError}=await supabase.from('post_categories').update({sort_order:row.sort_order}).eq('id',target.id);
+    if(secondError){setNotice('順序更新未完整完成，請重新整理板塊清單。');await loadCategories();return;}
+    setNotice('板塊順序已更新。');
+    await loadCategories();
+  }
+
   async function toggleCategory(row){
     const {error}=await supabase.from('post_categories').update({is_active:!row.is_active}).eq('id',row.id);
     if(error){setNotice('更新板塊狀態失敗。');return;}
@@ -451,7 +464,7 @@ export default function App() {
         {adminLoading&&<div className="queue-empty">載入中…</div>}
         {!adminLoading&&adminTab==='posts'&&(pendingPosts.length===0?<div className="queue-empty">目前沒有待審貼文。</div>:pendingPosts.map(p=><div className="queue-item" key={p.id}><span className="queue-category">{p.category}</span><h3>{p.title}</h3><p>{p.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('posts',p.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('posts',p.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
         {!adminLoading&&adminTab==='comments'&&(pendingComments.length===0?<div className="queue-empty">目前沒有待審留言。</div>:pendingComments.map(c=><div className="queue-item" key={c.id}><span className="queue-category">留言 · {c.posts?.title||'原貼文'}</span><p>{c.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('post_comments',c.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('post_comments',c.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
-        {!adminLoading&&adminTab==='categories'&&<div className="category-admin"><form className="category-add-form" onSubmit={addCategory}><input className="text-field" maxLength={24} value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} placeholder="輸入新板塊名稱"/><button className="write-btn" disabled={!newCategoryName.trim()}>新增板塊</button></form>{categoryRows.filter(x=>!String(x.id).startsWith('default-')).sort((a,b)=>a.sort_order-b.sort_order).map(row=><div className="category-admin-row" key={row.id}><input className="text-field" maxLength={24} value={row.name} onChange={e=>setCategoryRows(old=>old.map(x=>x.id===row.id?{...x,name:e.target.value}:x))}/><button className="approve-btn" onClick={()=>saveCategory(row)}>儲存</button><button className={row.is_active?'reject-btn':'approve-btn'} onClick={()=>toggleCategory(row)}>{row.is_active?'停用':'啟用'}</button><button className="reject-btn" onClick={()=>deleteCategory(row)}>刪除</button><span>{row.is_active?'使用中':'已停用'}</span></div>)}</div>}
+        {!adminLoading&&adminTab==='categories'&&<div className="category-admin"><form className="category-add-form" onSubmit={addCategory}><input className="text-field" maxLength={24} value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} placeholder="輸入新板塊名稱"/><button className="write-btn" disabled={!newCategoryName.trim()}>新增板塊</button></form>{categoryRows.filter(x=>!String(x.id).startsWith('default-')).sort((a,b)=>a.sort_order-b.sort_order).map((row,index,rows)=><div className="category-admin-row" key={row.id}><input className="text-field" maxLength={24} value={row.name} onChange={e=>setCategoryRows(old=>old.map(x=>x.id===row.id?{...x,name:e.target.value}:x))}/><button className="approve-btn" onClick={()=>saveCategory(row)}>儲存</button><button className="category-order-btn" title="往上移" aria-label={row.name+' 往上移'} disabled={index===0} onClick={()=>moveCategory(row,-1)}><ArrowUp size={14}/></button><button className="category-order-btn" title="往下移" aria-label={row.name+' 往下移'} disabled={index===rows.length-1} onClick={()=>moveCategory(row,1)}><ArrowDown size={14}/></button><button className={row.is_active?'reject-btn':'approve-btn'} onClick={()=>toggleCategory(row)}>{row.is_active?'停用':'啟用'}</button><button className="reject-btn" onClick={()=>deleteCategory(row)}>刪除</button><span>{row.is_active?'使用中':'已停用'}</span></div>)}</div>}
         {!adminLoading&&adminTab==='reports'&&(openReports.length===0?<div className="queue-empty">目前沒有待處理檢舉。</div>:openReports.map(r=><div className="queue-item" key={r.id}><span className="queue-category">{r.target_type==='post'?'貼文':'留言'} · {r.reason}</span><p>{r.target_preview}</p><p className="report-id">內容識別碼：{r.target_id}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>takeDownReported(r)}><CheckCircle2 size={14}/> 下架並結案</button><button className="reject-btn" onClick={()=>processReport(r.id,'dismissed')}><X size={14}/> 不成立</button></div></div>))}
       </div></>}
     </section></div>}
