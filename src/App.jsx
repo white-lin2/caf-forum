@@ -137,7 +137,9 @@ export default function App() {
   useEffect(()=>{ if(activePost) loadComments(activePost.id); },[activePost?.id]);
   useEffect(()=>{ if(isAdmin) loadAdminData(); },[isAdmin,adminOpen,adminTab]);
 
-  const visible=useMemo(()=>posts.filter(p=>(category==='全部貼文'||p.category===category) && (p.title+' '+p.body).toLowerCase().includes(query.toLowerCase())).sort((a,b)=>sort==='熱門'?(b.likes||0)-(a.likes||0):new Date(b.created_at)-new Date(a.created_at)),[posts,category,query,sort]);
+  const visible=useMemo(()=>posts.filter(p=>(category==='全部貼文'||p.category===category) && (p.title+' '+p.body).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).sort((a,b)=>sort==='熱門'?(b.likes||0)-(a.likes||0):new Date(b.created_at)-new Date(a.created_at)),[posts,category,query,sort]);
+  const adminCategoryRows=useMemo(()=>categoryRows.filter(x=>!String(x.id).startsWith('default-')).sort((a,b)=>Number(b.is_active)-Number(a.is_active)||a.sort_order-b.sort_order),[categoryRows]);
+  const activeAdminCategoryCount=adminCategoryRows.filter(x=>x.is_active).length;
 
   async function publish(e){
     e.preventDefault();
@@ -305,9 +307,20 @@ export default function App() {
   async function saveCategory(row){
     const name=(row.name||'').trim();
     if(!name || name.length>24){setNotice('板塊名稱需為 1 至 24 個字元。');return;}
+    const previousName=categoryRows.find(x=>x.id===row.id)?.name;
+    if(!previousName){setNotice('找不到原本的板塊資料，請重新整理。');return;}
+    if(name===previousName){setNotice('板塊名稱沒有變更。');return;}
+    const {error:postsError}=await supabase.from('posts').update({category:name}).eq('category',previousName);
+    if(postsError){setNotice('同步既有貼文分類失敗，板塊名稱未變更。');return;}
     const {error}=await supabase.from('post_categories').update({name}).eq('id',row.id);
-    if(error){setNotice(error.code==='23505'?'這個板塊名稱已存在。':'儲存板塊失敗。');return;}
-    setNotice('板塊名稱已更新。');await loadCategories();
+    if(error){
+      await supabase.from('posts').update({category:previousName}).eq('category',name);
+      setNotice(error.code==='23505'?'這個板塊名稱已存在，既有貼文分類已復原。':'儲存板塊失敗，既有貼文分類已嘗試復原。');
+      await loadCategories();return;
+    }
+    if(category===previousName) setCategory(name);
+    if(postCategory===previousName) setPostCategory(name);
+    setNotice('板塊名稱已更新，既有貼文分類也已同步。');await Promise.all([loadCategories(),loadPosts()]);
   }
 
   async function moveCategory(row,direction){
@@ -400,7 +413,7 @@ export default function App() {
       </aside>
       <section className="feed" id="feed">
         <div className="welcome"><div><div className="eyebrow"><span/> YOUR CAMPUS, YOUR VOICE</div><h1>校園大小事，<em>放心聊。</em></h1><p>一個不必透露身分，也能自在交流的地方。</p></div><div className="welcome-art"><div className="art-circle"><Coffee size={36}/></div><span className="art-spark">✳</span><span className="art-star">✦</span></div></div>
-        <div className="feed-toolbar"><div className="feed-heading"><h2>校園廣場</h2><span className="post-count">{visible.length} 篇貼文</span></div><div className="toolbar-controls"><label className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜尋貼文…"/></label><div className="sort-switch"><button className={sort==='最新'?'selected':''} onClick={()=>setSort('最新')}><Clock3 size={14}/> 最新</button><button className={sort==='熱門'?'selected':''} onClick={()=>setSort('熱門')}><Flame size={14}/> 熱門</button></div></div></div>
+        <div className="feed-toolbar"><div className="feed-heading"><h2>校園廣場</h2><span className="post-count">{visible.length} 篇貼文</span></div><div className="toolbar-controls"><label className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜尋標題或內文…" aria-label="搜尋貼文標題或內文"/>{query&&<button type="button" className="search-clear" aria-label="清除搜尋" onClick={()=>setQuery('')}><X size={13}/></button>}</label><div className="sort-switch"><button className={sort==='最新'?'selected':''} onClick={()=>setSort('最新')}><Clock3 size={14}/> 最新</button><button className={sort==='熱門'?'selected':''} onClick={()=>setSort('熱門')}><Flame size={14}/> 熱門</button></div></div></div>
         <div className="category-chips">{categories.map(c=><button key={c} className={category===c?'chip active':'chip'} onClick={()=>setCategory(c)}>{c}</button>)}</div>
         {!supabase && <div className="preview-banner"><Info size={16}/><span>目前為預覽模式：貼文展示為範例資料，資料庫連線完成後才會開放正式互動。</span></div>}
         <div className="post-list">{visible.map((p,i)=><article className="post-card" key={p.id}>
@@ -412,7 +425,7 @@ export default function App() {
             {!String(p.id).startsWith('sample-')&&<button aria-label="檢舉貼文" title="檢舉貼文" onClick={()=>{setReportTarget({type:'post',id:p.id});setReportReason(reportReasons[0]);}}><Flag size={15}/></button>}
           </div></div>
         </article>)}
-        {visible.length===0&&<div className="empty-state"><Search size={26}/><strong>沒有找到符合的貼文</strong><span>試試其他關鍵字或分類吧。</span></div>}</div>
+        {visible.length===0&&<div className="empty-state"><Search size={26}/><strong>{query.trim()||category!=='全部貼文'?'沒有找到符合的貼文':'目前還沒有公開貼文'}</strong><span>{query.trim()||category!=='全部貼文'?'試試其他關鍵字或分類吧。':'成為第一個分享校園日常的人吧！'}</span>{(query||category!=='全部貼文')&&<button className="empty-reset-btn" onClick={()=>{setQuery('');setCategory('全部貼文');}}>清除搜尋與分類</button>}</div>}</div>
         <footer className="feed-footer">CAF © 2026 <span>讓每個聲音，都有安心的角落。</span></footer>
       </section>
       <aside className="right-rail"><div className="rail-card prompt-card"><div className="rail-icon"><Sparkles size={18}/></div><span className="rail-kicker">A LITTLE PROMPT</span><h3>今天有什麼<br/>想分享的？</h3><p>一個問題、一件小事，或只是想找人聊聊。</p><button onClick={()=>setComposer(true)}>寫下第一篇貼文 <Plus size={15}/></button></div><div className="rail-card trend-card"><div className="rail-title"><Flame size={16}/> 大家在聊</div>{['期中考生存指南','社團博覽會','午餐吃什麼','圖書館自習團'].map((t,i)=><button key={t} onClick={()=>setQuery(t)}><span>0{i+1}</span>{t}<ChevronDown size={13}/></button>)}</div><div className="rail-quote">“<br/>這裡沒有標準答案，<br/>只有願意分享的你。<div>— CAF COMMUNITY</div></div></aside>
@@ -464,7 +477,7 @@ export default function App() {
         {adminLoading&&<div className="queue-empty">載入中…</div>}
         {!adminLoading&&adminTab==='posts'&&(pendingPosts.length===0?<div className="queue-empty">目前沒有待審貼文。</div>:pendingPosts.map(p=><div className="queue-item" key={p.id}><span className="queue-category">{p.category}</span><h3>{p.title}</h3><p>{p.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('posts',p.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('posts',p.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
         {!adminLoading&&adminTab==='comments'&&(pendingComments.length===0?<div className="queue-empty">目前沒有待審留言。</div>:pendingComments.map(c=><div className="queue-item" key={c.id}><span className="queue-category">留言 · {c.posts?.title||'原貼文'}</span><p>{c.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('post_comments',c.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('post_comments',c.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
-        {!adminLoading&&adminTab==='categories'&&<div className="category-admin"><form className="category-add-form" onSubmit={addCategory}><input className="text-field" maxLength={24} value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} placeholder="輸入新板塊名稱"/><button className="write-btn" disabled={!newCategoryName.trim()}>新增板塊</button></form>{categoryRows.filter(x=>!String(x.id).startsWith('default-')).sort((a,b)=>a.sort_order-b.sort_order).map((row,index,rows)=><div className="category-admin-row" key={row.id}><input className="text-field" maxLength={24} value={row.name} onChange={e=>setCategoryRows(old=>old.map(x=>x.id===row.id?{...x,name:e.target.value}:x))}/><button className="approve-btn" onClick={()=>saveCategory(row)}>儲存</button><button className="category-order-btn" title="往上移" aria-label={row.name+' 往上移'} disabled={index===0} onClick={()=>moveCategory(row,-1)}><ArrowUp size={14}/></button><button className="category-order-btn" title="往下移" aria-label={row.name+' 往下移'} disabled={index===rows.length-1} onClick={()=>moveCategory(row,1)}><ArrowDown size={14}/></button><button className={row.is_active?'reject-btn':'approve-btn'} onClick={()=>toggleCategory(row)}>{row.is_active?'停用':'啟用'}</button><button className="reject-btn" onClick={()=>deleteCategory(row)}>刪除</button><span>{row.is_active?'使用中':'已停用'}</span></div>)}</div>}
+        {!adminLoading&&adminTab==='categories'&&<div className="category-admin"><form className="category-add-form" onSubmit={addCategory}><input className="text-field" maxLength={24} value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} placeholder="輸入新板塊名稱"/><button className="write-btn" disabled={!newCategoryName.trim()}>新增板塊</button></form>{adminCategoryRows.map((row,index)=><div className="category-admin-row" key={row.id}><input className="text-field" maxLength={24} value={row.name} onChange={e=>setCategoryRows(old=>old.map(x=>x.id===row.id?{...x,name:e.target.value}:x))}/><button className="approve-btn" onClick={()=>saveCategory(row)}>儲存</button>{row.is_active&&<><button className="category-order-btn" title="往上移" aria-label={row.name+' 往上移'} disabled={adminCategoryRows.slice(0,index).filter(x=>x.is_active).length===0} onClick={()=>moveCategory(row,-1)}><ArrowUp size={14}/></button><button className="category-order-btn" title="往下移" aria-label={row.name+' 往下移'} disabled={adminCategoryRows.slice(index+1).filter(x=>x.is_active).length===0} onClick={()=>moveCategory(row,1)}><ArrowDown size={14}/></button></>}<button className={row.is_active?'reject-btn':'approve-btn'} onClick={()=>toggleCategory(row)}>{row.is_active?'停用':'啟用'}</button><button className="reject-btn" onClick={()=>deleteCategory(row)}>刪除</button><span>{row.is_active?'使用中':'已停用'}</span></div>)}</div>}
         {!adminLoading&&adminTab==='reports'&&(openReports.length===0?<div className="queue-empty">目前沒有待處理檢舉。</div>:openReports.map(r=><div className="queue-item" key={r.id}><span className="queue-category">{r.target_type==='post'?'貼文':'留言'} · {r.reason}</span><p>{r.target_preview}</p><p className="report-id">內容識別碼：{r.target_id}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>takeDownReported(r)}><CheckCircle2 size={14}/> 下架並結案</button><button className="reject-btn" onClick={()=>processReport(r.id,'dismissed')}><X size={14}/> 不成立</button></div></div>))}
       </div></>}
     </section></div>}
