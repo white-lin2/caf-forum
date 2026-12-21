@@ -316,6 +316,19 @@ export default function App() {
     setNotice(row.is_active?'板塊已停用；既有貼文仍會保留。':'板塊已重新啟用。');await loadCategories();
   }
 
+  async function deleteCategory(row){
+    if(!window.confirm(`確定要刪除「${row.name}」板塊嗎？只有沒有任何貼文使用的板塊才能刪除。`)) return;
+    const {count,error:countError}=await supabase.from('posts').select('id',{count:'exact',head:true}).eq('category',row.name);
+    if(countError){setNotice('無法確認板塊是否仍有貼文，請稍後再試。');return;}
+    if((count||0)>0){setNotice(`「${row.name}」目前有 ${count} 篇貼文使用，為避免影響既有內容，不能直接刪除；可以先停用板塊。`);return;}
+    const {error}=await supabase.from('post_categories').delete().eq('id',row.id);
+    if(error){setNotice('刪除板塊失敗，請稍後再試。');return;}
+    if(category===row.name) setCategory('全部貼文');
+    if(postCategory===row.name) setPostCategory(categoryRows.find(x=>x.id!==row.id&&x.is_active)?.name||'校園日常');
+    setNotice(`「${row.name}」板塊已刪除。`);
+    await loadCategories();
+  }
+
   async function processReport(id,status){
     const {error}=await supabase.from('post_reports').update({status}).eq('id',id);
     if(error){setNotice('檢舉處理失敗，請稍後再試。');return;}
@@ -438,7 +451,7 @@ export default function App() {
         {adminLoading&&<div className="queue-empty">載入中…</div>}
         {!adminLoading&&adminTab==='posts'&&(pendingPosts.length===0?<div className="queue-empty">目前沒有待審貼文。</div>:pendingPosts.map(p=><div className="queue-item" key={p.id}><span className="queue-category">{p.category}</span><h3>{p.title}</h3><p>{p.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('posts',p.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('posts',p.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
         {!adminLoading&&adminTab==='comments'&&(pendingComments.length===0?<div className="queue-empty">目前沒有待審留言。</div>:pendingComments.map(c=><div className="queue-item" key={c.id}><span className="queue-category">留言 · {c.posts?.title||'原貼文'}</span><p>{c.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('post_comments',c.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('post_comments',c.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
-        {!adminLoading&&adminTab==='categories'&&<div className="category-admin"><form className="category-add-form" onSubmit={addCategory}><input className="text-field" maxLength={24} value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} placeholder="輸入新板塊名稱"/><button className="write-btn" disabled={!newCategoryName.trim()}>新增板塊</button></form>{categoryRows.filter(x=>!String(x.id).startsWith('default-')).sort((a,b)=>a.sort_order-b.sort_order).map(row=><div className="category-admin-row" key={row.id}><input className="text-field" maxLength={24} value={row.name} onChange={e=>setCategoryRows(old=>old.map(x=>x.id===row.id?{...x,name:e.target.value}:x))}/><button className="approve-btn" onClick={()=>saveCategory(row)}>儲存</button><button className={row.is_active?'reject-btn':'approve-btn'} onClick={()=>toggleCategory(row)}>{row.is_active?'停用':'啟用'}</button><span>{row.is_active?'使用中':'已停用'}</span></div>)}</div>}
+        {!adminLoading&&adminTab==='categories'&&<div className="category-admin"><form className="category-add-form" onSubmit={addCategory}><input className="text-field" maxLength={24} value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} placeholder="輸入新板塊名稱"/><button className="write-btn" disabled={!newCategoryName.trim()}>新增板塊</button></form>{categoryRows.filter(x=>!String(x.id).startsWith('default-')).sort((a,b)=>a.sort_order-b.sort_order).map(row=><div className="category-admin-row" key={row.id}><input className="text-field" maxLength={24} value={row.name} onChange={e=>setCategoryRows(old=>old.map(x=>x.id===row.id?{...x,name:e.target.value}:x))}/><button className="approve-btn" onClick={()=>saveCategory(row)}>儲存</button><button className={row.is_active?'reject-btn':'approve-btn'} onClick={()=>toggleCategory(row)}>{row.is_active?'停用':'啟用'}</button><button className="reject-btn" onClick={()=>deleteCategory(row)}>刪除</button><span>{row.is_active?'使用中':'已停用'}</span></div>)}</div>}
         {!adminLoading&&adminTab==='reports'&&(openReports.length===0?<div className="queue-empty">目前沒有待處理檢舉。</div>:openReports.map(r=><div className="queue-item" key={r.id}><span className="queue-category">{r.target_type==='post'?'貼文':'留言'} · {r.reason}</span><p>{r.target_preview}</p><p className="report-id">內容識別碼：{r.target_id}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>takeDownReported(r)}><CheckCircle2 size={14}/> 下架並結案</button><button className="reject-btn" onClick={()=>processReport(r.id,'dismissed')}><X size={14}/> 不成立</button></div></div>))}
       </div></>}
     </section></div>}
