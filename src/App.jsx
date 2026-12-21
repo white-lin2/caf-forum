@@ -103,24 +103,33 @@ export default function App() {
     if(!supabase || !isAdmin) return;
     setAdminLoading(true);
     const [p,c,r]=await Promise.all([
-      supabase.from('posts').select('id,title,body,category,created_at').eq('status','pending').order('created_at',{ascending:true}).limit(100),
-      supabase.from('post_comments').select('id,body,post_id,created_at,posts(title)').eq('status','pending').order('created_at',{ascending:true}).limit(100),
-      supabase.from('post_reports').select('id,target_type,target_id,reason,created_at').eq('status','open').order('created_at',{ascending:true}).limit(100)
+      supabase.from('posts').select('id,title,body,category,created_at,ai_risk_level,ai_risk_reason,report_count,report_review_rounds,status').in('status',['pending','reported_hidden','reported_final']).order('created_at',{ascending:true}).limit(150),
+      supabase.from('post_comments').select('id,body,post_id,created_at,ai_risk_level,ai_risk_reason,report_count,report_review_rounds,status,posts(title)').in('status',['pending','reported_hidden','reported_final']).order('created_at',{ascending:true}).limit(150),
+      supabase.from('post_reports').select('id,target_type,target_id,reason,created_at').eq('status','open').order('created_at',{ascending:true}).limit(200)
     ]);
     if(!p.error) setPendingPosts(p.data||[]);
     if(!c.error) setPendingComments(c.data||[]);
     if(!r.error) {
       const reports=r.data||[];
-      const postIds=reports.filter(x=>x.target_type==='post').map(x=>x.target_id);
-      const commentIds=reports.filter(x=>x.target_type==='comment').map(x=>x.target_id);
+      const groups=new Map();
+      reports.forEach(report=>{
+        const key=report.target_type+':'+report.target_id;
+        if(!groups.has(key)) groups.set(key,{...report,report_total:0,reasons:[]});
+        const group=groups.get(key);
+        group.report_total+=1;
+        if(!group.reasons.includes(report.reason)) group.reasons.push(report.reason);
+      });
+      const grouped=[...groups.values()];
+      const postIds=grouped.filter(x=>x.target_type==='post').map(x=>x.target_id);
+      const commentIds=grouped.filter(x=>x.target_type==='comment').map(x=>x.target_id);
       const [postTargets,commentTargets]=await Promise.all([
-        postIds.length?supabase.from('posts').select('id,title,body').in('id',postIds):Promise.resolve({data:[]}),
-        commentIds.length?supabase.from('post_comments').select('id,body').in('id',commentIds):Promise.resolve({data:[]})
+        postIds.length?supabase.from('posts').select('id,title,body,report_count,report_review_rounds,status,ai_risk_level,ai_risk_reason').in('id',postIds):Promise.resolve({data:[]}),
+        commentIds.length?supabase.from('post_comments').select('id,body,report_count,report_review_rounds,status,ai_risk_level,ai_risk_reason').in('id',commentIds):Promise.resolve({data:[]})
       ]);
       const targetMap=new Map();
-      (postTargets.data||[]).forEach(x=>targetMap.set(x.id, x.title+' — '+x.body));
-      (commentTargets.data||[]).forEach(x=>targetMap.set(x.id, x.body));
-      setOpenReports(reports.map(x=>({...x,target_preview:targetMap.get(x.target_id)||'原內容目前無法讀取（可能已被移除）'})));
+      (postTargets.data||[]).forEach(x=>targetMap.set(x.id,x));
+      (commentTargets.data||[]).forEach(x=>targetMap.set(x.id,x));
+      setOpenReports(grouped.map(x=>({...x,...(targetMap.get(x.target_id)||{}),target_preview:targetMap.has(x.target_id)?(x.target_type==='post'?targetMap.get(x.target_id).title+' — '+targetMap.get(x.target_id).body:targetMap.get(x.target_id).body):'原內容目前無法讀取（可能已被移除）'})));
     }
     setAdminLoading(false);
   }
