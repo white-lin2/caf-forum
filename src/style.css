@@ -94,3 +94,12 @@
 .password-settings-heading span{font-size:10px;color:#929d94}
 .password-settings .auth-submit{margin-top:10px}
 @media(max-width:480px){.avatar-picker{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+
+/* Custom avatar upload */
+.custom-avatar-preview{display:flex;align-items:center;gap:10px;margin:8px 0 12px}
+.custom-avatar-preview img{width:68px;height:68px;border-radius:50%;object-fit:cover;border:3px solid #edf2ea;box-shadow:0 2px 8px #243e3012}
+.avatar-upload-label{display:block;margin-top:15px}
+.avatar-file-input{display:block;width:100%;border:1px dashed #cbd8c9;background:#f7f9f6;border-radius:9px;padding:11px;color:#66776a;font-size:11px}
+.avatar-file-input::file-selector-button{border:0;border-radius:6px;background:#e8efe5;color:#45634b;padding:8px 10px;margin-right:10px;font:600 10px inherit;cursor:pointer}
+.avatar-file-input:disabled{opacity:.55}
