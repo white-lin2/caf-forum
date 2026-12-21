@@ -24,6 +24,13 @@ const prettyTime = (value) => {
   return mins<60 ? mins+' 分鐘前' : mins<1440 ? Math.floor(mins/60)+' 小時前' : Math.floor(mins/1440)+' 天前';
 };
 
+function AuthorAvatar({url,id}) {
+  const choice=avatarChoices.find(a=>a.id===id)||avatarChoices[0];
+  return url
+    ? <img className="author-avatar" src={url} alt="" loading="lazy"/>
+    : <span className="author-avatar author-avatar-default" style={{backgroundColor:choice.color}} aria-hidden="true"/>;
+}
+
 export default function App() {
   const [posts,setPosts]=useState(seed), [category,setCategory]=useState('全部貼文');
   const [sort,setSort]=useState('最新'), [query,setQuery]=useState('');
@@ -50,13 +57,13 @@ export default function App() {
 
   async function loadPosts() {
     if(!supabase) return;
-    const {data,error}=await supabase.from('posts').select('id,category,title,body,author,created_at,likes,comments').eq('status','approved').order('created_at',{ascending:false}).limit(60);
+    const {data,error}=await supabase.from('posts').select('id,category,title,body,author,author_avatar_url,author_avatar_id,created_at,likes,comments').eq('status','approved').order('created_at',{ascending:false}).limit(60);
     if(!error && data) setPosts(data);
   }
 
   async function loadComments(postId) {
     if(!supabase || !postId || String(postId).startsWith('sample-')) { setPostComments([]); return; }
-    const {data,error}=await supabase.from('post_comments').select('id,body,author,created_at').eq('post_id',postId).eq('status','approved').order('created_at',{ascending:true}).limit(80);
+    const {data,error}=await supabase.from('post_comments').select('id,body,author,author_avatar_url,author_avatar_id,created_at').eq('post_id',postId).eq('status','approved').order('created_at',{ascending:true}).limit(80);
     if(!error && data) setPostComments(data);
   }
 
@@ -128,7 +135,7 @@ export default function App() {
     if(!title.trim()||!body.trim()) return;
     setBusy(true);
     if(!supabase){setNotice('資料庫尚未連線，現在是介面預覽。');setBusy(false);return;}
-    const {error}=await supabase.from('posts').insert({category:postCategory,title:title.trim(),body:body.trim(),author:profile?.nickname||'匿名同學',status:'pending'});
+    const {error}=await supabase.from('posts').insert({category:postCategory,title:title.trim(),body:body.trim(),author:profile?.nickname||'匿名同學',author_avatar_url:profile?.avatar_url||null,author_avatar_id:profile?.avatar_id||'spark',status:'pending'});
     setBusy(false);
     if(error){setNotice('送出失敗，請稍後再試。');return;}
     setNotice('已送出！貼文通過管理員審核後就會公開。');
@@ -139,7 +146,7 @@ export default function App() {
     e.preventDefault();
     if(!activePost || !commentBody.trim() || !supabase) return;
     setBusy(true);
-    const {error}=await supabase.from('post_comments').insert({post_id:activePost.id,body:commentBody.trim(),author:profile?.nickname||'匿名同學',status:'pending'});
+    const {error}=await supabase.from('post_comments').insert({post_id:activePost.id,body:commentBody.trim(),author:profile?.nickname||'匿名同學',author_avatar_url:profile?.avatar_url||null,author_avatar_id:profile?.avatar_id||'spark',status:'pending'});
     setBusy(false);
     if(error){setNotice('留言送出失敗，請稍後再試。');return;}
     setCommentBody('');
@@ -341,7 +348,7 @@ export default function App() {
         <div className="post-list">{visible.map((p,i)=><article className="post-card" key={p.id}>
           <div className="post-top"><span className="post-category"><Hash size={12}/>{p.category}</span><span className="post-time">{prettyTime(p.created_at)}</span></div>
           <h3>{p.title}</h3><p className="post-body">{p.body}</p>
-          <div className="post-bottom"><div className="author"><span className="avatar">{['✳','☁','◉','✦'][i%4]}</span><span>{p.author||'匿名同學'}</span></div><div className="post-actions">
+          <div className="post-bottom"><div className="author"><AuthorAvatar url={p.author_avatar_url} id={p.author_avatar_id}/><span>{p.author||'匿名同學'}</span></div><div className="post-actions">
             <button className={liked.includes(p.id)?'liked':''} onClick={()=>toggleLike(p.id)}><Heart size={16} fill={liked.includes(p.id)?'currentColor':'none'}/>{(p.likes||0)+(liked.includes(p.id)?1:0)}</button>
             <button onClick={()=>setActivePost(p)}><MessageCircle size={16}/>{p.comments||0}</button>
             {!String(p.id).startsWith('sample-')&&<button aria-label="檢舉貼文" title="檢舉貼文" onClick={()=>{setReportTarget({type:'post',id:p.id});setReportReason(reportReasons[0]);}}><Flag size={15}/></button>}
@@ -381,7 +388,7 @@ export default function App() {
       <div className="modal-head"><div><span className="eyebrow">CAMPUS DISCUSSION</span><h2>留言討論</h2></div><button type="button" className="close-btn" onClick={()=>setActivePost(null)}><X size={20}/></button></div>
       <div className="discussion-original"><span className="post-category">{activePost.category}</span><h3>{activePost.title}</h3><p>{activePost.body}</p></div>
       <div className="comment-heading"><strong>留言</strong><span>{postComments.length} 則已公開</span></div>
-      <div className="comment-list">{postComments.length===0?<div className="comment-empty">還沒有公開留言，來開啟友善的討論吧。</div>:postComments.map(c=><div className="comment-item" key={c.id}><div><strong>{c.author||'匿名同學'}</strong><span>{prettyTime(c.created_at)}</span></div><p>{c.body}</p><button onClick={()=>setReportTarget({type:'comment',id:c.id})}><Flag size={13}/> 檢舉</button></div>)}</div>
+      <div className="comment-list">{postComments.length===0?<div className="comment-empty">還沒有公開留言，來開啟友善的討論吧。</div>:postComments.map(c=><div className="comment-item" key={c.id}><div className="comment-author"><AuthorAvatar url={c.author_avatar_url} id={c.author_avatar_id}/><strong>{c.author||'匿名同學'}</strong><span>{prettyTime(c.created_at)}</span></div><p>{c.body}</p><button onClick={()=>setReportTarget({type:'comment',id:c.id})}><Flag size={13}/> 檢舉</button></div>)}</div>
       {String(activePost.id).startsWith('sample-')?<div className="comment-empty">這是展示貼文，留言功能會在正式貼文中開放。</div>:<form className="comment-form" onSubmit={submitComment}><textarea value={commentBody} maxLength={600} onChange={e=>setCommentBody(e.target.value)} placeholder="保持尊重，分享你的想法…" required/><div><span>{commentBody.length}/600 · 留言送出後會先經過審核</span><button className="write-btn" disabled={busy||!commentBody.trim()}><Send size={14}/> 送出留言</button></div></form>}
     </section></div>}
 
