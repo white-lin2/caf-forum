@@ -103,3 +103,11 @@
 .avatar-file-input{display:block;width:100%;border:1px dashed #cbd8c9;background:#f7f9f6;border-radius:9px;padding:11px;color:#66776a;font-size:11px}
 .avatar-file-input::file-selector-button{border:0;border-radius:6px;background:#e8efe5;color:#45634b;padding:8px 10px;margin-right:10px;font:600 10px inherit;cursor:pointer}
 .avatar-file-input:disabled{opacity:.55}
+
+
+/* Anonymous author avatars */
+.author-avatar{display:inline-block;flex:0 0 34px;width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 5px #243e3018}
+.author-avatar-default{border:2px solid #ffffffaa}
+.comment-author{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.comment-author .author-avatar{width:30px;height:30px;flex-basis:30px}
+.comment-author strong{margin-right:2px}
