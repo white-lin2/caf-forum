@@ -16,7 +16,6 @@ const seed = [
   { id:'sample-3', category:'求推薦', title:'求推薦校園附近安靜讀書的地方', body:'希望有插座、座位舒服一點，飲料不是必要條件（但有更好）。', author:'咖啡因不足', created_at:new Date(Date.now()-1000*60*60*5).toISOString(), likes:17, comments:5 },
   { id:'sample-4', category:'心情樹洞', title:'給今天努力撐過來的自己一個掌聲', body:'不一定每天都要很厲害，願意再試一次就已經很棒了。', author:'一顆小星星', created_at:new Date(Date.now()-1000*60*60*9).toISOString(), likes:89, comments:16 }
 ];
-const categories = ['全部貼文','校園日常','課業求救','求推薦','心情樹洞','活動情報','閒聊'];
 const reportReasons = ['霸凌或人身攻擊','個人資料或隱私','仇恨或歧視','不實或誤導內容','垃圾訊息','其他'];
 const avatarChoices = [{id:'spark',label:'森林綠',color:'#315c46'},{id:'cloud',label:'海霧藍',color:'#6b91b8'},{id:'moon',label:'薰衣草紫',color:'#9b8bb8'},{id:'leaf',label:'珊瑚橘',color:'#d98f83'},{id:'coffee',label:'奶油黃',color:'#d8b75e'},{id:'star',label:'霧灰藍',color:'#7b8b95'}];
 const prettyTime = (value) => {
@@ -33,6 +32,10 @@ function AuthorAvatar({url,id}) {
 
 export default function App() {
   const [posts,setPosts]=useState(seed), [category,setCategory]=useState('全部貼文');
+  const defaultCategories=['校園日常','課業求救','求推薦','心情樹洞','活動情報','閒聊'];
+  const [categoryRows,setCategoryRows]=useState(defaultCategories.map((name,i)=>({id:'default-'+i,name,sort_order:i+1,is_active:true})));
+  const [newCategoryName,setNewCategoryName]=useState('');
+  const categories=useMemo(()=>['全部貼文',...categoryRows.filter(x=>x.is_active).sort((a,b)=>a.sort_order-b.sort_order).map(x=>x.name)],[categoryRows]);
   const [sort,setSort]=useState('最新'), [query,setQuery]=useState('');
   const [composer,setComposer]=useState(false), [title,setTitle]=useState(''), [body,setBody]=useState(''), [postCategory,setPostCategory]=useState('校園日常');
   const [liked,setLiked]=useState([]), [busy,setBusy]=useState(false), [notice,setNotice]=useState('');
@@ -54,6 +57,12 @@ export default function App() {
   const [profileNickname,setProfileNickname]=useState(''), [profileAvatar,setProfileAvatar]=useState('spark');
   const [profileBusy,setProfileBusy]=useState(false), [profileMessage,setProfileMessage]=useState('');
   const [avatarUploading,setAvatarUploading]=useState(false);
+
+  async function loadCategories(){
+    if(!supabase || !session?.user?.id) return;
+    const {data,error}=await supabase.from('post_categories').select('id,name,sort_order,is_active').order('sort_order',{ascending:true}).order('name');
+    if(!error && data?.length) setCategoryRows(data);
+  }
 
   async function loadPosts() {
     if(!supabase) return;
@@ -101,7 +110,7 @@ export default function App() {
     return ()=>{active=false;subscription.unsubscribe();};
   },[]);
 
-  useEffect(()=>{ if(session?.user?.id) loadPosts(); },[session?.user?.id]);
+  useEffect(()=>{ if(session?.user?.id){loadPosts();loadCategories();} },[session?.user?.id]);
 
   useEffect(()=>{
     let active=true;
@@ -284,6 +293,29 @@ export default function App() {
     await loadPosts();
   }
 
+  async function addCategory(e){
+    e.preventDefault();
+    const name=newCategoryName.trim();
+    if(!name || name.length>24){setNotice('板塊名稱需為 1 至 24 個字元。');return;}
+    const {error}=await supabase.from('post_categories').insert({name,sort_order:categoryRows.length+1,is_active:true});
+    if(error){setNotice(error.code==='23505'?'這個板塊名稱已存在。':'新增板塊失敗，請稍後再試。');return;}
+    setNewCategoryName('');setNotice('新板塊已新增。');await loadCategories();
+  }
+
+  async function saveCategory(row){
+    const name=(row.name||'').trim();
+    if(!name || name.length>24){setNotice('板塊名稱需為 1 至 24 個字元。');return;}
+    const {error}=await supabase.from('post_categories').update({name}).eq('id',row.id);
+    if(error){setNotice(error.code==='23505'?'這個板塊名稱已存在。':'儲存板塊失敗。');return;}
+    setNotice('板塊名稱已更新。');await loadCategories();
+  }
+
+  async function toggleCategory(row){
+    const {error}=await supabase.from('post_categories').update({is_active:!row.is_active}).eq('id',row.id);
+    if(error){setNotice('更新板塊狀態失敗。');return;}
+    setNotice(row.is_active?'板塊已停用；既有貼文仍會保留。':'板塊已重新啟用。');await loadCategories();
+  }
+
   async function processReport(id,status){
     const {error}=await supabase.from('post_reports').update({status}).eq('id',id);
     if(error){setNotice('檢舉處理失敗，請稍後再試。');return;}
@@ -402,10 +434,11 @@ export default function App() {
     {adminOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAdminOpen(false)}}><section className="composer admin-modal">
       <div className="modal-head"><div><span className="eyebrow">CAF MODERATION</span><h2>管理員工作台</h2></div><button type="button" className="close-btn" onClick={()=>setAdminOpen(false)}><X size={20}/></button></div>
       {!isAdmin?<div className="admin-setup"><div className="admin-wait-icon"><LockKeyhole size={22}/></div><h3>帳號已登入，等待管理員授權</h3><p>為了避免任何訪客自行取得管理權限，這個帳號需要由系統正式加入管理員名單。請複製下方帳號識別碼傳給網站維護者完成授權。</p><div className="uid-box"><code>{session.user.id}</code><button onClick={()=>{navigator.clipboard?.writeText(session.user.id);setAdminMessage('已複製帳號識別碼。')}}><Copy size={14}/> 複製</button></div>{adminMessage&&<p className="admin-message">{adminMessage}</p>}<button className="secondary-action" onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出帳號</button></div>
-      :<><div className="admin-status"><span><CheckCircle2 size={15}/> 管理員已驗證</span><button onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出</button></div><div className="admin-tabs"><button className={adminTab==='posts'?'active':''} onClick={()=>setAdminTab('posts')}>待審貼文 <b>{pendingPosts.length}</b></button><button className={adminTab==='comments'?'active':''} onClick={()=>setAdminTab('comments')}>待審留言 <b>{pendingComments.length}</b></button><button className={adminTab==='reports'?'active':''} onClick={()=>setAdminTab('reports')}>檢舉案件 <b>{openReports.length}</b></button></div><div className="admin-toolbar"><span>請確認內容不含霸凌、個資或不當資訊。</span><button onClick={loadAdminData}><RefreshCw size={13}/> 重新整理</button></div><div className="admin-queue">
+      :<><div className="admin-status"><span><CheckCircle2 size={15}/> 管理員已驗證</span><button onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出</button></div><div className="admin-tabs"><button className={adminTab==='posts'?'active':''} onClick={()=>setAdminTab('posts')}>待審貼文 <b>{pendingPosts.length}</b></button><button className={adminTab==='comments'?'active':''} onClick={()=>setAdminTab('comments')}>待審留言 <b>{pendingComments.length}</b></button><button className={adminTab==='reports'?'active':''} onClick={()=>setAdminTab('reports')}>檢舉案件 <b>{openReports.length}</b></button><button className={adminTab==='categories'?'active':''} onClick={()=>{setAdminTab('categories');loadCategories();}}>板塊管理</button></div><div className="admin-toolbar"><span>請確認內容不含霸凌、個資或不當資訊。</span><button onClick={loadAdminData}><RefreshCw size={13}/> 重新整理</button></div><div className="admin-queue">
         {adminLoading&&<div className="queue-empty">載入中…</div>}
         {!adminLoading&&adminTab==='posts'&&(pendingPosts.length===0?<div className="queue-empty">目前沒有待審貼文。</div>:pendingPosts.map(p=><div className="queue-item" key={p.id}><span className="queue-category">{p.category}</span><h3>{p.title}</h3><p>{p.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('posts',p.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('posts',p.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
         {!adminLoading&&adminTab==='comments'&&(pendingComments.length===0?<div className="queue-empty">目前沒有待審留言。</div>:pendingComments.map(c=><div className="queue-item" key={c.id}><span className="queue-category">留言 · {c.posts?.title||'原貼文'}</span><p>{c.body}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('post_comments',c.id,'approved')}><CheckCircle2 size={14}/> 通過</button><button className="reject-btn" onClick={()=>reviewItem('post_comments',c.id,'rejected')}><X size={14}/> 退回</button></div></div>))}
+        {!adminLoading&&adminTab==='categories'&&<div className="category-admin"><form className="category-add-form" onSubmit={addCategory}><input className="text-field" maxLength={24} value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} placeholder="輸入新板塊名稱"/><button className="write-btn" disabled={!newCategoryName.trim()}>新增板塊</button></form>{categoryRows.filter(x=>!String(x.id).startsWith('default-')).sort((a,b)=>a.sort_order-b.sort_order).map(row=><div className="category-admin-row" key={row.id}><input className="text-field" maxLength={24} value={row.name} onChange={e=>setCategoryRows(old=>old.map(x=>x.id===row.id?{...x,name:e.target.value}:x))}/><button className="approve-btn" onClick={()=>saveCategory(row)}>儲存</button><button className={row.is_active?'reject-btn':'approve-btn'} onClick={()=>toggleCategory(row)}>{row.is_active?'停用':'啟用'}</button><span>{row.is_active?'使用中':'已停用'}</span></div>)}</div>}
         {!adminLoading&&adminTab==='reports'&&(openReports.length===0?<div className="queue-empty">目前沒有待處理檢舉。</div>:openReports.map(r=><div className="queue-item" key={r.id}><span className="queue-category">{r.target_type==='post'?'貼文':'留言'} · {r.reason}</span><p>{r.target_preview}</p><p className="report-id">內容識別碼：{r.target_id}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>takeDownReported(r)}><CheckCircle2 size={14}/> 下架並結案</button><button className="reject-btn" onClick={()=>processReport(r.id,'dismissed')}><X size={14}/> 不成立</button></div></div>))}
       </div></>}
     </section></div>}
