@@ -377,7 +377,7 @@ export default function App() {
 
     {composer&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setComposer(false)}}><form className="composer" onSubmit={publish}>
       <div className="modal-head"><div><span className="eyebrow">SHARE WITH CAMPUS</span><h2>發佈匿名貼文</h2></div><button type="button" className="close-btn" onClick={()=>setComposer(false)}><X size={20}/></button></div>
-      <label className="field-label">貼文分類</label><select value={postCategory} onChange={e=>setPostCategory(e.target.value)}>{categories.slice(1).map(c=><option key={c}>{c}</option>)}</select>
+      <label className="field-label">選擇發文板塊</label><select aria-label="選擇發文板塊" value={postCategory} onChange={e=>setPostCategory(e.target.value)}>{categories.slice(1).map(c=><option key={c}>{c}</option>)}</select>
       <label className="field-label">標題</label><input className="text-field" maxLength={90} value={title} onChange={e=>setTitle(e.target.value)} placeholder="用一句話開啟話題…" required/>
       <label className="field-label">想說些什麼？</label><textarea maxLength={1200} value={body} onChange={e=>setBody(e.target.value)} placeholder="分享你的想法，記得友善交流喔。" required/>
       <div className="privacy-hint"><ShieldCheck size={16}/> 以匿名方式發佈。請勿填寫姓名、電話、班級或其他可識別個人的資訊。</div>
