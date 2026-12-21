@@ -82,3 +82,15 @@
 .account-note{font-size:10px;line-height:1.8;color:#8b978d;background:#f5f7f3;border-radius:8px;padding:10px;margin:13px 0}
 .profile-message{font-size:10px;color:#5f8065;background:#eff5ed;border-radius:8px;padding:9px 11px}
 @media(max-width:480px){.avatar-picker{grid-template-columns:repeat(3,minmax(0,1fr))}.account-info{grid-template-columns:1fr 1fr}}
+
+
+/* Solid-color profile avatars and password settings */
+.avatar-picker button{min-height:76px;justify-content:center}
+.avatar-picker button .avatar-swatch{display:block;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px #00000012}
+.avatar-picker button.selected .avatar-swatch{outline:3px solid #dce9d9;outline-offset:2px}
+.password-settings{border-top:1px solid #edf0ec;margin-top:22px;padding-top:20px}
+.password-settings-heading{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
+.password-settings-heading strong{font-size:13px;color:#435348}
+.password-settings-heading span{font-size:10px;color:#929d94}
+.password-settings .auth-submit{margin-top:10px}
+@media(max-width:480px){.avatar-picker{grid-template-columns:repeat(3,minmax(0,1fr))}}
