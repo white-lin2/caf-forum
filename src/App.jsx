@@ -202,15 +202,6 @@ export default function App() {
     if(error){setAuthMessage('登入失敗：請確認信箱、密碼，並先完成信箱驗證。');return;}
   }
 
-  async function sendLoginLink(){
-    const email=authEmail.trim().toLowerCase();
-    if(!validSchoolEmail(email)){setAuthMessage('請輸入已註冊的學校信箱。');return;}
-    setAuthBusy(true);setAuthMessage('');
-    const {error}=await supabase.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:'https://caf-forum-live.vercel.app'}});
-    setAuthBusy(false);
-    setAuthMessage(error?'登入連結寄送失敗：'+(error.message||'請稍後再試。'):'登入連結已寄出，請查看學校信箱。');
-  }
-
   async function sendPasswordReset(e){
     e.preventDefault();
     const email=authEmail.trim().toLowerCase();
@@ -302,7 +293,7 @@ export default function App() {
       <label className="field-label">學校信箱</label><input className="text-field" type="email" autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@fhsh.khc.edu.tw" required/>
       <label className="field-label">密碼</label><input className="text-field" type="password" autoComplete={authMode==='register'?'new-password':'current-password'} minLength={authMode==='register'?10:1} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder={authMode==='register'?'至少 10 個字元，含英文字母與數字':'輸入密碼'} required/>
       <button className="write-btn auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword}>{authBusy?'處理中…':authMode==='register'?'寄送驗證碼':'登入 CAF'}</button>
-      {authMode==='login'&&<><button type="button" className="auth-text-btn" disabled={authBusy} onClick={()=>{setAuthMode('forgot');setAuthMessage('');}}>忘記密碼／首次設定密碼</button><button type="button" className="auth-text-btn" disabled={authBusy} onClick={sendLoginLink}>改用學校信箱登入連結</button></>}
+      {authMode==='login'&&<><button type="button" className="auth-text-btn" disabled={authBusy} onClick={()=>{setAuthMode('forgot');setAuthMessage('');}}>忘記密碼／首次設定密碼</button></>}
     </form>}
     {authMessage&&<p className="auth-message" role="status">{authMessage}</p>}
     <p className="auth-foot">登入後仍以匿名方式參與討論。管理員權限由系統名單決定。</p>
