@@ -183,7 +183,7 @@ export default function App() {
   async function verifyStudentEmail(e){
     e.preventDefault();
     const email=authEmail.trim().toLowerCase();
-    if(!/^\\d{6}$/.test(authCode.trim())){setAuthMessage('請輸入六位數驗證碼。');return;}
+    if(!/^\d{6}$/.test(authCode.trim())){setAuthMessage('請輸入六位數驗證碼。');return;}
     setAuthBusy(true);setAuthMessage('');
     const {error}=await supabase.auth.verifyOtp({email,token:authCode.trim(),type:'signup'});
     setAuthBusy(false);
