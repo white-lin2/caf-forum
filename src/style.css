@@ -151,3 +151,23 @@
 .risk-result.risk-1{background:#edf7ee;border-color:#c9e1cc;color:#376b43}
 .risk-result.risk-unrated{background:#f2f4f1;border-color:#e0e5df;color:#69766d}
 @media(max-width:560px){.admin-toolbar{align-items:flex-start;flex-direction:column}.admin-toolbar-actions{width:100%;justify-content:space-between;flex-wrap:wrap}.risk-filter{flex:1}.risk-filter select{min-width:0;flex:1}.risk-result strong{font-size:13px}.risk-result span{font-size:11px}}
+
+
+/* Moderation workload dashboard */
+.moderation-dashboard{background:#fff;border:1px solid #e5ebe4;border-radius:13px;padding:15px;margin:14px 0 16px}
+.dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.dashboard-heading h3{margin:0;color:#30483a;font-size:15px;font-weight:800}
+.dashboard-heading p{margin:4px 0 0;color:#879187;font-size:11px;line-height:1.5}
+.dashboard-total{background:#edf4ee;color:#456c4c;border-radius:20px;padding:6px 10px;font-size:11px;font-weight:800;white-space:nowrap}
+.dashboard-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.dashboard-stat{display:flex;flex-direction:column;gap:4px;background:#f7f9f6;border:1px solid #edf0eb;border-radius:9px;padding:10px}
+.dashboard-stat span{font-size:11px;color:#68766c;font-weight:700}
+.dashboard-stat strong{font-size:25px;line-height:1.15;color:#435348;font-weight:850;font-variant-numeric:tabular-nums}
+.dashboard-stat small{font-size:10px;color:#929b92}
+.dashboard-stat .stat-high{color:#bf4c4c}.dashboard-stat .stat-medium{color:#b47b22}.dashboard-stat .stat-low{color:#4f875a}
+.dashboard-foot{display:flex;justify-content:space-between;gap:10px;margin:12px 0 7px;color:#718075;font-size:10px}
+.dashboard-bar{height:9px;border-radius:10px;overflow:hidden;display:flex;background:#edf0ed}
+.dashboard-bar span{height:100%;min-width:0}
+.dashboard-bar .bar-high{background:#cf6663}.dashboard-bar .bar-medium{background:#dfae52}.dashboard-bar .bar-low{background:#78a77b}.dashboard-bar .bar-unrated{background:#b9c0ba}
+.dashboard-note{font-size:10px;color:#929a92;line-height:1.5;margin:8px 0 0}
+@media(max-width:560px){.moderation-dashboard{padding:11px}.dashboard-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-foot{flex-direction:column;gap:4px}.dashboard-heading h3{font-size:14px}}
