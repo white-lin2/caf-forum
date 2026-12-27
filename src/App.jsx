@@ -103,8 +103,8 @@ export default function App() {
     if(!supabase || !isAdmin) return;
     setAdminLoading(true);
     const [p,c,r]=await Promise.all([
-      supabase.from('posts').select('id,title,body,category,created_at,ai_risk_level,ai_risk_reason,report_count,report_review_rounds,status').in('status',['pending','reported_hidden','reported_final']).order('created_at',{ascending:true}).limit(150),
-      supabase.from('post_comments').select('id,body,post_id,created_at,ai_risk_level,ai_risk_reason,report_count,report_review_rounds,status,posts(title)').in('status',['pending','reported_hidden','reported_final']).order('created_at',{ascending:true}).limit(150),
+      supabase.from('posts').select('id,title,body,category,created_at,ai_risk_level,ai_risk_reason,report_count,report_review_rounds,status').in('status',['pending','reported_hidden','reported_final']).order('ai_risk_level',{ascending:false,nullsFirst:false}).order('created_at',{ascending:true}).limit(150),
+      supabase.from('post_comments').select('id,body,post_id,created_at,ai_risk_level,ai_risk_reason,report_count,report_review_rounds,status,posts(title)').in('status',['pending','reported_hidden','reported_final']).order('ai_risk_level',{ascending:false,nullsFirst:false}).order('created_at',{ascending:true}).limit(150),
       supabase.from('post_reports').select('id,target_type,target_id,reason,created_at').eq('status','open').order('created_at',{ascending:true}).limit(200)
     ]);
     if(!p.error) setPendingPosts(p.data||[]);
