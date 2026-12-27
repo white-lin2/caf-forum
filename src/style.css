@@ -171,3 +171,7 @@
 .dashboard-bar .bar-high{background:#cf6663}.dashboard-bar .bar-medium{background:#dfae52}.dashboard-bar .bar-low{background:#78a77b}.dashboard-bar .bar-unrated{background:#b9c0ba}
 .dashboard-note{font-size:10px;color:#929a92;line-height:1.5;margin:8px 0 0}
 @media(max-width:560px){.moderation-dashboard{padding:11px}.dashboard-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-foot{flex-direction:column;gap:4px}.dashboard-heading h3{font-size:14px}}
+
+/* Moderation review history */
+.review-history-list{display:flex;flex-direction:column;gap:10px}.review-history-item{border:1px solid #e5ebe4;border-radius:10px;padding:12px;background:#fff}.review-history-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.review-history-top strong{font-size:13px;color:#354b3c}.review-history-top time{font-size:10px;color:#89948b;white-space:nowrap}.review-history-meta{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0}.review-history-meta span{font-size:10px;font-weight:700;background:#f1f4f0;color:#637267;padding:4px 7px;border-radius:6px}.review-history-item p{font-size:12px;line-height:1.65;color:#69766c;margin:6px 0}.review-history-item small{font-size:10px;color:#9aa39b;word-break:break-all}
+@media(max-width:560px){.review-history-top{align-items:flex-start;flex-direction:column;gap:4px}}
