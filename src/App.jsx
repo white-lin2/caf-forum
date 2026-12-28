@@ -65,6 +65,7 @@ export default function App() {
   const [selectedMember,setSelectedMember]=useState(null), [moderationReason,setModerationReason]=useState(''), [memberModerationBusy,setMemberModerationBusy]=useState(false);
   const [memberRestriction,setMemberRestriction]=useState(null), [myModerationActions,setMyModerationActions]=useState([]);
   const [memberSearch,setMemberSearch]=useState(''), [memberStatusFilter,setMemberStatusFilter]=useState('all');
+  const [adminActivityLogs,setAdminActivityLogs]=useState([]), [activityLoading,setActivityLoading]=useState(false);
 
   async function loadCategories(){
     if(!supabase || !session?.user?.id) return;
@@ -103,6 +104,21 @@ export default function App() {
     if(!supabase || !postId || String(postId).startsWith('sample-')) { setPostComments([]); return; }
     const {data,error}=await supabase.from('post_comments').select('id,body,author,author_avatar_url,author_avatar_id,created_at').eq('post_id',postId).eq('status','approved').order('created_at',{ascending:true}).limit(80);
     if(!error && data) setPostComments(data);
+  }
+
+  async function writeAdminActivity(actionType,targetType,targetLabel,details=''){
+    if(!supabase||!isAdmin||!session?.user?.id)return false;
+    const {error}=await supabase.from('admin_activity_logs').insert({actor_user_id:session.user.id,action_type:actionType,target_type:targetType,target_label:String(targetLabel||'').slice(0,160),details:String(details||'').slice(0,1000)});
+    if(error){setNotice('管理操作已執行，但操作紀錄寫入失敗，請通知其他管理員檢查。');return false;}
+    return true;
+  }
+
+  async function loadActivityLogs(){
+    if(!supabase||!isAdmin)return;
+    setActivityLoading(true);
+    const {data,error}=await supabase.from('admin_activity_logs').select('id,action_type,target_type,target_label,details,created_at').order('created_at',{ascending:false}).limit(300);
+    if(!error)setAdminActivityLogs(data||[]);else setNotice('管理操作紀錄載入失敗，請稍後重新整理。');
+    setActivityLoading(false);
   }
 
   async function loadMembers(){
@@ -148,6 +164,9 @@ export default function App() {
       const durationLabel=duration===24?'24 小時':duration===168?'7 天':duration===720?'30 天':'';
       setNotice(data?.action==='warning'?'已記錄第 1 次違規並發出警告。':`已完成第 ${data?.violation_number||''} 次違規處分：${labels[data?.action]||'處分'} ${durationLabel}。`);
     }
+    const latestAction=data?.action||'永久停權';
+    const targetNickname=memberProfiles.find(member=>member.user_id===targetUserId)?.nickname||'匿名同學';
+    await writeAdminActivity('會員違規處分','會員',targetNickname,'已記錄第 '+(data?.violation_number||5)+' 次確認違規；處分類型：'+latestAction+'。');
     setSelectedMember(null);setModerationReason('');setMemberModerationBusy(false);await loadMembers();
   }
 
@@ -160,6 +179,8 @@ export default function App() {
     const {error}=await supabase.functions.invoke('caf-member-moderation',{body:{action:'revoke_suspension',target_user_id:targetUserId,reason:reason.trim()}});
     setMemberModerationBusy(false);
     if(error){setNotice('解除停權失敗，請重新整理確認狀態。');return;}
+    const targetNickname=memberProfiles.find(member=>member.user_id===targetUserId)?.nickname||'匿名同學';
+    await writeAdminActivity('解除暫時停權','會員',targetNickname,'管理員解除暫時停權。');
     setNotice('已解除暫時停權，並保留處理紀錄。');await loadMembers();
   }
 
@@ -250,7 +271,7 @@ export default function App() {
   },[session?.user?.id]);
 
   useEffect(()=>{ if(activePost) loadComments(activePost.id); },[activePost?.id]);
-  useEffect(()=>{ if(isAdmin){ if(adminTab==='members')loadMembers(); else loadAdminData(); } },[isAdmin,adminOpen,adminTab]);
+  useEffect(()=>{ if(isAdmin){ if(adminTab==='members')loadMembers(); else if(adminTab==='activity')loadActivityLogs(); else loadAdminData(); } },[isAdmin,adminOpen,adminTab]);
 
   useEffect(()=>{
     let active=true;
@@ -465,6 +486,7 @@ export default function App() {
     await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',type).eq('target_id',id).eq('status','open');
     if(type==='post'&&activePost?.id===id)setActivePost(null);
     if(type==='comment')setPostComments(old=>old.filter(item=>item.id!==id));
+    await writeAdminActivity('永久刪除','內容',label+'（已刪除）','管理員永久刪除內容。');
     setNotice(`已永久刪除${label}。`);
     await loadAdminData(); await loadPosts(); await loadReviewHistory();
   }
@@ -485,6 +507,7 @@ export default function App() {
       const {error:reportError}=await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',table==='posts'?'post':'comment').eq('target_id',id).eq('status','open');
       reportResolveFailed=!!reportError;
     }
+    await writeAdminActivity(status==='approved'?'審核通過／恢復':'審核退回／下架',table==='posts'?'貼文':'留言','內容審核','管理員完成內容審核。');
     setNotice(historyFailed?'案件已完成審核，但審核歷程寫入失敗，請稍後檢查。':reportResolveFailed?'案件已完成審核，但檢舉結案失敗，請重新整理檢查。':status==='approved'?'已通過審核並記錄審核歷程。':'已退回內容並記錄審核歷程。');
     await loadAdminData(); await loadReviewHistory(); await loadPosts();
   }
@@ -495,6 +518,7 @@ export default function App() {
     if(!name || name.length>24){setNotice('板塊名稱需為 1 至 24 個字元。');return;}
     const {error}=await supabase.from('post_categories').insert({name,sort_order:categoryRows.length+1,is_active:true});
     if(error){setNotice(error.code==='23505'?'這個板塊名稱已存在。':'新增板塊失敗，請稍後再試。');return;}
+    await writeAdminActivity('新增板塊','板塊',name,'管理員新增討論板塊。');
     setNewCategoryName('');setNotice('新板塊已新增。');await loadCategories();
   }
 
@@ -514,6 +538,7 @@ export default function App() {
     }
     if(category===previousName) setCategory(name);
     if(postCategory===previousName) setPostCategory(name);
+    await writeAdminActivity('修改板塊名稱','板塊',name,'管理員修改板塊名稱並同步既有貼文分類。');
     setNotice('板塊名稱已更新，既有貼文分類也已同步。');await Promise.all([loadCategories(),loadPosts()]);
   }
 
@@ -533,6 +558,7 @@ export default function App() {
   async function toggleCategory(row){
     const {error}=await supabase.from('post_categories').update({is_active:!row.is_active}).eq('id',row.id);
     if(error){setNotice('更新板塊狀態失敗。');return;}
+    await writeAdminActivity(row.is_active?'停用板塊':'啟用板塊','板塊',row.name,'管理員變更板塊啟用狀態。');
     setNotice(row.is_active?'板塊已停用；既有貼文仍會保留。':'板塊已重新啟用。');await loadCategories();
   }
 
@@ -545,6 +571,7 @@ export default function App() {
     if(error){setNotice('刪除板塊失敗，請稍後再試。');return;}
     if(category===row.name) setCategory('全部貼文');
     if(postCategory===row.name) setPostCategory(categoryRows.find(x=>x.id!==row.id&&x.is_active)?.name||'校園日常');
+    await writeAdminActivity('刪除板塊','板塊',row.name,'管理員刪除未被貼文使用的板塊。');
     setNotice(`「${row.name}」板塊已刪除。`);
     await loadCategories();
   }
@@ -571,6 +598,7 @@ export default function App() {
     const decisionMatch=aiLevel===null?null:aiLevel===3;
     const {error:historyError}=await supabase.from('moderation_review_history').insert({content_type:report.target_type,content_id:report.target_id,ai_risk_level:aiLevel,ai_risk_reason:report.ai_risk_reason||null,final_status:'rejected',decision_match:decisionMatch,reviewer_user_id:session.user.id});
     const {error:reportError}=await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',report.target_type).eq('target_id',report.target_id).eq('status','open');
+    await writeAdminActivity('確認檢舉違規下架',report.target_type,'檢舉案件','管理員確認違規並下架內容。');
     setNotice(historyError?'內容已下架，但審核歷程寫入失敗，請稍後檢查。':reportError?'內容已下架，但檢舉結案失敗，請重新整理檢查。':'內容已確認違規並下架，審核歷程已記錄。');
     await loadAdminData(); await loadReviewHistory(); await loadPosts();
   }
@@ -689,7 +717,7 @@ export default function App() {
     {adminOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAdminOpen(false)}}><section className="composer admin-modal">
       <div className="modal-head"><div><span className="eyebrow">CAF MODERATION</span><h2>管理員工作台</h2></div><button type="button" className="close-btn" onClick={()=>setAdminOpen(false)}><X size={20}/></button></div>
       {!isAdmin?<div className="admin-setup"><div className="admin-wait-icon"><LockKeyhole size={22}/></div><h3>帳號已登入，等待管理員授權</h3><p>為了避免任何訪客自行取得管理權限，這個帳號需要由系統正式加入管理員名單。請複製下方帳號識別碼傳給網站維護者完成授權。</p><div className="uid-box"><code>{session.user.id}</code><button onClick={()=>{navigator.clipboard?.writeText(session.user.id);setAdminMessage('已複製帳號識別碼。')}}><Copy size={14}/> 複製</button></div>{adminMessage&&<p className="admin-message">{adminMessage}</p>}<button className="secondary-action" onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出帳號</button></div>
-      :<><div className="admin-status"><span><CheckCircle2 size={15}/> 管理員已驗證</span><button onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出</button></div><section className="moderation-dashboard" aria-label="審核統計"><div className="dashboard-heading"><div><h3>審核概況</h3><p>依目前載入的待審案件統計，重新整理可更新數據。</p></div><span className="dashboard-total">{moderationStats.total} 件待審</span></div><div className="dashboard-cards"><div className="dashboard-stat"><span>AI 高風險</span><strong className="stat-high">{moderationStats.high}</strong><small>優先檢查</small></div><div className="dashboard-stat"><span>AI 中風險</span><strong className="stat-medium">{moderationStats.medium}</strong><small>需要留意</small></div><div className="dashboard-stat"><span>AI 低風險</span><strong className="stat-low">{moderationStats.low}</strong><small>一般審核</small></div><div className="dashboard-stat"><span>尚未評分</span><strong>{moderationStats.unrated}</strong><small>待 AI 評估</small></div></div><div className="dashboard-foot"><span>已評分 {moderationStats.reviewed} 件</span><span>多人檢舉暫時隱藏／複審 {moderationStats.reported} 件</span></div><div className="dashboard-bar" aria-label="風險案件分布"><span className="bar-high" style={{width:moderationStats.total?(moderationStats.high/moderationStats.total*100)+'%':'0%'}}/><span className="bar-medium" style={{width:moderationStats.total?(moderationStats.medium/moderationStats.total*100)+'%':'0%'}}/><span className="bar-low" style={{width:moderationStats.total?(moderationStats.low/moderationStats.total*100)+'%':'0%'}}/><span className="bar-unrated" style={{width:moderationStats.total?(moderationStats.unrated/moderationStats.total*100)+'%':'0%'}}/></div><p className="dashboard-note">目前統計範圍為系統載入的待審貼文與留言（各最多 150 件），不代表歷史全部案件。</p></section><div className="admin-tabs"><button className={adminTab==='posts'?'active':''} onClick={()=>setAdminTab('posts')}>待審貼文 <b>{pendingPosts.length}</b></button><button className={adminTab==='comments'?'active':''} onClick={()=>setAdminTab('comments')}>待審留言 <b>{pendingComments.length}</b></button><button className={adminTab==='reports'?'active':''} onClick={()=>setAdminTab('reports')}>檢舉案件 <b>{openReports.length}</b></button><button className={adminTab==='history'?'active':''} onClick={()=>{setAdminTab('history');loadReviewHistory();}}>審核歷程</button><button className={adminTab==='categories'?'active':''} onClick={()=>{setAdminTab('categories');loadCategories();}}>板塊管理</button><button className={adminTab==='members'?'active':''} onClick={()=>setAdminTab('members')}>會員管理</button></div><div className="admin-toolbar"><span>請確認內容不含霸凌、個資或不當資訊。</span><div className="admin-toolbar-actions">{['posts','comments','reports'].includes(adminTab)&&<label className="risk-filter">AI 評分篩選<select value={adminRiskFilter} onChange={e=>setAdminRiskFilter(e.target.value)}><option value="all">全部等級</option><option value="3">3 級｜高風險</option><option value="2">2 級｜中風險</option><option value="1">1 級｜低風險</option><option value="unrated">尚未評分</option></select></label>}<button onClick={loadAdminData}><RefreshCw size={13}/> 重新整理</button></div></div><div className="admin-queue">
+      :<><div className="admin-status"><span><CheckCircle2 size={15}/> 管理員已驗證</span><button onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> 登出</button></div><section className="moderation-dashboard" aria-label="審核統計"><div className="dashboard-heading"><div><h3>審核概況</h3><p>依目前載入的待審案件統計，重新整理可更新數據。</p></div><span className="dashboard-total">{moderationStats.total} 件待審</span></div><div className="dashboard-cards"><div className="dashboard-stat"><span>AI 高風險</span><strong className="stat-high">{moderationStats.high}</strong><small>優先檢查</small></div><div className="dashboard-stat"><span>AI 中風險</span><strong className="stat-medium">{moderationStats.medium}</strong><small>需要留意</small></div><div className="dashboard-stat"><span>AI 低風險</span><strong className="stat-low">{moderationStats.low}</strong><small>一般審核</small></div><div className="dashboard-stat"><span>尚未評分</span><strong>{moderationStats.unrated}</strong><small>待 AI 評估</small></div></div><div className="dashboard-foot"><span>已評分 {moderationStats.reviewed} 件</span><span>多人檢舉暫時隱藏／複審 {moderationStats.reported} 件</span></div><div className="dashboard-bar" aria-label="風險案件分布"><span className="bar-high" style={{width:moderationStats.total?(moderationStats.high/moderationStats.total*100)+'%':'0%'}}/><span className="bar-medium" style={{width:moderationStats.total?(moderationStats.medium/moderationStats.total*100)+'%':'0%'}}/><span className="bar-low" style={{width:moderationStats.total?(moderationStats.low/moderationStats.total*100)+'%':'0%'}}/><span className="bar-unrated" style={{width:moderationStats.total?(moderationStats.unrated/moderationStats.total*100)+'%':'0%'}}/></div><p className="dashboard-note">目前統計範圍為系統載入的待審貼文與留言（各最多 150 件），不代表歷史全部案件。</p></section><div className="admin-tabs"><button className={adminTab==='posts'?'active':''} onClick={()=>setAdminTab('posts')}>待審貼文 <b>{pendingPosts.length}</b></button><button className={adminTab==='comments'?'active':''} onClick={()=>setAdminTab('comments')}>待審留言 <b>{pendingComments.length}</b></button><button className={adminTab==='reports'?'active':''} onClick={()=>setAdminTab('reports')}>檢舉案件 <b>{openReports.length}</b></button><button className={adminTab==='history'?'active':''} onClick={()=>{setAdminTab('history');loadReviewHistory();}}>審核歷程</button><button className={adminTab==='categories'?'active':''} onClick={()=>{setAdminTab('categories');loadCategories();}}>板塊管理</button><button className={adminTab==='members'?'active':''} onClick={()=>setAdminTab('members')}>會員管理</button><button className={adminTab==='activity'?'active':''} onClick={()=>setAdminTab('activity')}>操作紀錄</button></div><div className="admin-toolbar"><span>請確認內容不含霸凌、個資或不當資訊。</span><div className="admin-toolbar-actions">{['posts','comments','reports'].includes(adminTab)&&<label className="risk-filter">AI 評分篩選<select value={adminRiskFilter} onChange={e=>setAdminRiskFilter(e.target.value)}><option value="all">全部等級</option><option value="3">3 級｜高風險</option><option value="2">2 級｜中風險</option><option value="1">1 級｜低風險</option><option value="unrated">尚未評分</option></select></label>}<button onClick={loadAdminData}><RefreshCw size={13}/> 重新整理</button></div></div><div className="admin-queue">
         {adminLoading&&<div className="queue-empty">載入中…</div>}
         {!adminLoading&&adminTab==='posts'&&(filteredPendingPosts.length===0?<div className="queue-empty">目前沒有符合篩選條件的待審貼文。</div>:filteredPendingPosts.map(p=><div className={`queue-item risk-card risk-${p.ai_risk_level||'unrated'}`} key={p.id}><span className="queue-category">{p.category} · {p.status==='reported_hidden'?'多人檢舉暫時隱藏':p.status==='reported_final'?'達重新審核上限':'首次審核'}</span><h3>{p.title}</h3><p>{p.body}</p><div className={`risk-result risk-${p.ai_risk_level||'unrated'}`}><strong>{p.ai_risk_level?`AI ${p.ai_risk_level} 級｜${p.ai_risk_level===3?'高風險':p.ai_risk_level===2?'中風險':'低風險'}`:'AI 尚未評分'}</strong><span>{p.ai_risk_reason||'AI 模型尚未連線'}</span></div><p className="moderation-meta">檢舉 {p.report_count||0} 次 · 再審 {p.report_review_rounds||0}/2</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('posts',p.id,'approved')}><CheckCircle2 size={14}/> 通過／恢復</button><button className="reject-btn" onClick={()=>reviewItem('posts',p.id,'rejected')}><X size={14}/> 退回／下架</button><button className="reject-btn" onClick={()=>deleteContent('post',p.id)}><X size={14}/> 永久刪除</button></div></div>))}
         {!adminLoading&&adminTab==='comments'&&(filteredPendingComments.length===0?<div className="queue-empty">目前沒有符合篩選條件的待審留言。</div>:filteredPendingComments.map(c=><div className={`queue-item risk-card risk-${c.ai_risk_level||'unrated'}`} key={c.id}><span className="queue-category">留言 · {c.posts?.title||'原貼文'} · {c.status==='reported_hidden'?'多人檢舉暫時隱藏':c.status==='reported_final'?'達重新審核上限':'首次審核'}</span><p>{c.body}</p><div className={`risk-result risk-${c.ai_risk_level||'unrated'}`}><strong>{c.ai_risk_level?`AI ${c.ai_risk_level} 級｜${c.ai_risk_level===3?'高風險':c.ai_risk_level===2?'中風險':'低風險'}`:'AI 尚未評分'}</strong><span>{c.ai_risk_reason||'AI 模型尚未連線'}</span></div><p className="moderation-meta">檢舉 {c.report_count||0} 次 · 再審 {c.report_review_rounds||0}/2</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem('post_comments',c.id,'approved')}><CheckCircle2 size={14}/> 通過／恢復</button><button className="reject-btn" onClick={()=>reviewItem('post_comments',c.id,'rejected')}><X size={14}/> 退回／下架</button><button className="reject-btn" onClick={()=>deleteContent('comment',c.id)}><X size={14}/> 永久刪除</button></div></div>))}
@@ -725,6 +753,7 @@ export default function App() {
           })}
         </div>}
         {!adminLoading&&adminTab==='history'&&<div className="review-history-list">{historyLoading?<div className="queue-empty">載入審核歷程…</div>:reviewHistory.length===0?<div className="queue-empty">目前尚無審核紀錄。</div>:reviewHistory.map(item=><article className="review-history-item" key={item.id}><div className="review-history-top"><strong>{item.content_type==='post'?'貼文':'留言'} · {item.final_status==='approved'?'通過／恢復':'退回／下架'}</strong><time>{prettyTime(item.reviewed_at)}</time></div><div className="review-history-meta"><span>{item.ai_risk_level?'AI '+item.ai_risk_level+' 級':'AI 未評分'}</span><span>{item.decision_match===null?'無法比較':item.decision_match?'與 AI 分級方向一致':'與 AI 分級方向不同'}</span></div><p>{item.ai_risk_reason||'沒有 AI 判斷理由'}</p><small>案件識別碼：{item.content_id}</small></article>)}</div>}
+        {adminTab==='activity'&&<div className="review-history-list">{activityLoading?<div className="queue-empty">載入管理操作紀錄…</div>:adminActivityLogs.length===0?<div className="queue-empty">目前尚無管理操作紀錄。</div>:adminActivityLogs.map(item=><article className="review-history-item" key={item.id}><div className="review-history-top"><strong>{item.action_type}</strong><time>{prettyTime(item.created_at)}</time></div><div className="review-history-meta"><span>{item.target_type}</span><span>{item.target_label}</span></div>{item.details&&<p>{item.details}</p>}</article>)}</div>}
         {!adminLoading&&adminTab==='categories'&&<div className="category-admin"><form className="category-add-form" onSubmit={addCategory}><input className="text-field" maxLength={24} value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} placeholder="輸入新板塊名稱"/><button className="write-btn" disabled={!newCategoryName.trim()}>新增板塊</button></form>{adminCategoryRows.map((row,index)=><div className="category-admin-row" key={row.id}><input className="text-field" maxLength={24} value={row.name} onChange={e=>setCategoryRows(old=>old.map(x=>x.id===row.id?{...x,name:e.target.value}:x))}/><button className="approve-btn" onClick={()=>saveCategory(row)}>儲存</button>{row.is_active&&<><button className="category-order-btn" title="往上移" aria-label={row.name+' 往上移'} disabled={adminCategoryRows.slice(0,index).filter(x=>x.is_active).length===0} onClick={()=>moveCategory(row,-1)}><ArrowUp size={14}/></button><button className="category-order-btn" title="往下移" aria-label={row.name+' 往下移'} disabled={adminCategoryRows.slice(index+1).filter(x=>x.is_active).length===0} onClick={()=>moveCategory(row,1)}><ArrowDown size={14}/></button></>}<button className={row.is_active?'reject-btn':'approve-btn'} onClick={()=>toggleCategory(row)}>{row.is_active?'停用':'啟用'}</button><button className="reject-btn" onClick={()=>deleteCategory(row)}>刪除</button><span>{row.is_active?'使用中':'已停用'}</span></div>)}</div>}
         {!adminLoading&&adminTab==='reports'&&(filteredOpenReports.length===0?<div className="queue-empty">目前沒有符合篩選條件的檢舉案件。</div>:filteredOpenReports.map(r=><div className={`queue-item risk-card risk-${r.ai_risk_level||'unrated'}`} key={r.target_type+':'+r.target_id}><span className="queue-category">{r.target_type==='post'?'貼文':'留言'} · {r.report_total} 位會員檢舉</span><p>{r.target_preview}</p><div className={`risk-result risk-${r.ai_risk_level||'unrated'}`}><strong>{r.ai_risk_level?`AI ${r.ai_risk_level} 級｜${r.ai_risk_level===3?'高風險':r.ai_risk_level===2?'中風險':'低風險'}`:'AI 尚未評分'}</strong></div><p className="moderation-meta">檢舉原因：{r.reasons.join('、')} · 狀態：{r.status||'待處理'} · 再審 {r.report_review_rounds||0}/2</p><p className="report-id">內容識別碼：{r.target_id}</p><div className="queue-actions"><button className="approve-btn" onClick={()=>reviewItem(r.target_type==='post'?'posts':'post_comments',r.target_id,'approved')}><CheckCircle2 size={14}/> 覆核並恢復</button><button className="reject-btn" onClick={()=>takeDownReported(r)}><X size={14}/> 確認違規下架</button><button className="reject-btn" onClick={()=>deleteContent(r.target_type,r.target_id)}><X size={14}/> 永久刪除</button><button className="reject-btn" onClick={()=>processReportGroup(r,'dismissed')}>整批不成立</button></div></div>))}
       </div></>}
