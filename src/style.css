@@ -193,8 +193,8 @@
 
 
 /* Expanded near-fullscreen admin workspace */
-.admin-backdrop{padding:2vh 2vw;place-items:center}
-.admin-workspace{width:min(96vw,1600px);height:96vh;max-height:96vh;display:flex;flex-direction:column;padding:28px 32px;border-radius:18px;overflow:hidden}
+.admin-backdrop{padding:5vh 4vw;place-items:center}
+.admin-workspace{width:min(92vw,1450px);height:90vh;max-height:90vh;display:flex;flex-direction:column;padding:28px 32px;border-radius:18px;overflow:hidden}
 .admin-workspace>.modal-head,.admin-workspace>.admin-status,.admin-workspace>.moderation-dashboard,.admin-workspace>.admin-tabs,.admin-workspace>.admin-toolbar{flex-shrink:0}
 .admin-workspace>.modal-head{margin-bottom:16px}
 .admin-workspace>.moderation-dashboard{padding:18px;margin:8px 0 14px}
@@ -214,4 +214,43 @@
   .admin-workspace>.moderation-dashboard{padding:11px;margin:6px 0 10px}
   .admin-workspace>.admin-queue{min-height:180px}
   .admin-workspace>.admin-tabs button{padding:10px 9px;font-size:11px}
+}
+
+
+/* Admin workspace: slightly more compact window with clearer typography */
+.admin-workspace .admin-intro,
+.admin-workspace .report-intro{font-size:13px;line-height:1.85}
+.admin-workspace .admin-status span,
+.admin-workspace .admin-status button{font-size:12px}
+.admin-workspace .admin-tabs button{font-size:13px;padding:12px 14px}
+.admin-workspace .admin-toolbar{font-size:12px}
+.admin-workspace .admin-toolbar button{font-size:11px;padding:8px 10px}
+.admin-workspace .queue-category{font-size:11px}
+.admin-workspace .queue-item h3{font-size:16px}
+.admin-workspace .queue-item p{font-size:13px;line-height:1.85}
+.admin-workspace .queue-actions button{font-size:11px;padding:9px 12px}
+.admin-workspace .dashboard-heading h3{font-size:16px}
+.admin-workspace .dashboard-heading p{font-size:12px}
+.admin-workspace .dashboard-stat span{font-size:12px}
+.admin-workspace .dashboard-stat strong{font-size:27px}
+.admin-workspace .dashboard-stat small,
+.admin-workspace .dashboard-note{font-size:11px}
+.admin-workspace .dashboard-foot{font-size:11px}
+.admin-workspace .risk-filter{font-size:12px}
+.admin-workspace .risk-filter select{font-size:12px}
+.admin-workspace .review-history-top strong{font-size:14px}
+.admin-workspace .review-history-top time,
+.admin-workspace .review-history-meta span{font-size:11px}
+.admin-workspace .review-history-item p{font-size:13px;line-height:1.75}
+.admin-workspace .member-search input{font-size:13px}
+.admin-workspace .member-status-filter,
+.admin-workspace .member-status-filter select{font-size:12px}
+.admin-workspace .member-result-count{font-size:11px}
+@media(max-width:700px){
+  .admin-workspace .admin-intro,
+  .admin-workspace .report-intro{font-size:12px}
+  .admin-workspace .admin-tabs button{font-size:12px;padding:10px 9px}
+  .admin-workspace .queue-item h3{font-size:15px}
+  .admin-workspace .queue-item p{font-size:12px}
+  .admin-workspace .queue-actions button{font-size:10px}
 }
