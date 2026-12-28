@@ -175,3 +175,18 @@
 /* Moderation review history */
 .review-history-list{display:flex;flex-direction:column;gap:10px}.review-history-item{border:1px solid #e5ebe4;border-radius:10px;padding:12px;background:#fff}.review-history-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.review-history-top strong{font-size:13px;color:#354b3c}.review-history-top time{font-size:10px;color:#89948b;white-space:nowrap}.review-history-meta{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0}.review-history-meta span{font-size:10px;font-weight:700;background:#f1f4f0;color:#637267;padding:4px 7px;border-radius:6px}.review-history-item p{font-size:12px;line-height:1.65;color:#69766c;margin:6px 0}.review-history-item small{font-size:10px;color:#9aa39b;word-break:break-all}
 @media(max-width:560px){.review-history-top{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+/* Member management search, status filters, and summary */
+.member-management-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
+.member-management-summary>div{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid #e5ebe4;border-radius:10px;background:#f8faf7}
+.member-management-summary strong{font-size:22px;line-height:1.1;color:#354d3d;font-variant-numeric:tabular-nums}
+.member-management-summary span{font-size:10px;color:#7b887d;font-weight:700}
+.member-management-controls{display:grid;grid-template-columns:minmax(150px,1fr) minmax(150px,.75fr) auto;align-items:center;gap:9px;margin:12px 0 14px}
+.member-search{display:flex;align-items:center;gap:8px;min-width:0;border:1px solid #dfe7dc;background:#fff;border-radius:8px;padding:0 10px;color:#819083}
+.member-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;padding:10px 0;color:#405247;font:500 12px 'Noto Sans TC',sans-serif}
+.member-search button{display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:#89958b;padding:4px;cursor:pointer}
+.member-status-filter{display:flex;align-items:center;gap:7px;color:#68766b;font-size:10px;font-weight:700;white-space:nowrap}
+.member-status-filter select{min-width:0;width:100%;border:1px solid #dfe7dc;background:#fff;color:#405247;border-radius:8px;padding:10px 8px;font:600 11px 'Noto Sans TC',sans-serif;outline:none}
+.member-result-count{font-size:10px;color:#89948b;text-align:right;white-space:nowrap}
+@media(max-width:560px){.member-management-summary{gap:6px}.member-management-summary>div{padding:9px}.member-management-summary strong{font-size:19px}.member-management-summary span{font-size:9px}.member-management-controls{grid-template-columns:1fr 1fr}.member-search{grid-column:1/-1}.member-status-filter{white-space:normal}.member-status-filter select{flex:1}.member-result-count{grid-column:1/-1;text-align:left}}
