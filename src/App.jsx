@@ -709,7 +709,7 @@ export default function App() {
     </form></div>}
 
 
-    {memberRestriction?.active&&<div className="modal-backdrop"><section className="composer admin-modal">
+    {memberRestriction?.active&&<div className="modal-backdrop"><section className="composer admin-modal admin-workspace">
       <div className="modal-head"><div><span className="eyebrow">CAF ACCOUNT STATUS</span><h2>目前無法使用論壇</h2></div></div>
       <p>你的 CAF 帳號目前受到管理限制。原因：{memberRestriction.reason}</p>
       {memberRestriction.ends_at?<p>限制期限至：{new Date(memberRestriction.ends_at).toLocaleString('zh-TW')}</p>:<p>此帳號目前為永久停權狀態。</p>}
