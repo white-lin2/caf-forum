@@ -63,7 +63,7 @@ export default function App() {
   const [avatarUploading,setAvatarUploading]=useState(false);
   const [memberProfiles,setMemberProfiles]=useState([]), [memberActions,setMemberActions]=useState([]), [memberRestrictions,setMemberRestrictions]=useState([]);
   const [selectedMember,setSelectedMember]=useState(null), [moderationReason,setModerationReason]=useState(''), [memberModerationBusy,setMemberModerationBusy]=useState(false);
-  const [memberRestriction,setMemberRestriction]=useState(null);
+  const [memberRestriction,setMemberRestriction]=useState(null), [myModerationActions,setMyModerationActions]=useState([]);
 
   async function loadCategories(){
     if(!supabase || !session?.user?.id) return;
@@ -215,6 +215,17 @@ export default function App() {
       if(active && !error && data){setProfile(data);setProfileNickname(data.nickname||'');setProfileAvatar(data.avatar_id||'spark');}
     }
     loadProfile();
+    return ()=>{active=false;};
+  },[session?.user?.id]);
+
+  useEffect(()=>{
+    let active=true;
+    async function loadMyModerationActions(){
+      if(!session?.user?.id||!supabase){setMyModerationActions([]);return;}
+      const {data,error}=await supabase.from('member_moderation_actions').select('id,action,reason,duration_hours,created_at').eq('target_user_id',session.user.id).order('created_at',{ascending:false}).limit(20);
+      if(active&&!error)setMyModerationActions(data||[]);
+    }
+    loadMyModerationActions();
     return ()=>{active=false;};
   },[session?.user?.id]);
 
@@ -617,6 +628,7 @@ export default function App() {
         {profileMessage&&<p className="profile-message" role="status">{profileMessage}</p>}
         <div className="modal-actions"><span>{profileNickname.trim().length}/20</span><button className="write-btn" disabled={profileBusy||!profile}><CheckCircle2 size={15}/>{profileBusy?'儲存中…':'儲存設定'}</button></div>
       </form>
+      {myModerationActions.length>0&&<div className="password-settings"><div className="password-settings-heading"><strong>社群守則處理紀錄</strong><span>只有你與管理員能查看</span></div>{myModerationActions.map(item=><article className="review-history-item" key={item.id}><div className="review-history-top"><strong>{item.action==='warning'?'違規警告':item.action==='temporary_suspension'?'暫時停權':item.action==='permanent_ban'?'永久停權':'解除停權'}</strong><time>{new Date(item.created_at).toLocaleString('zh-TW')}</time></div><p>{item.reason}</p>{item.duration_hours&&<small>處分期間：{item.duration_hours} 小時</small>}</article>)}</div>}
       <div className="password-settings"><div className="password-settings-heading"><strong>帳號密碼</strong><span>更改目前登入帳號的密碼</span></div><form onSubmit={updateAccountPassword}><label className="field-label">目前密碼</label><input className="text-field" type="password" autoComplete="current-password" value={accountCurrentPassword} onChange={e=>setAccountCurrentPassword(e.target.value)} required/><label className="field-label">新密碼</label><input className="text-field" type="password" autoComplete="new-password" minLength={10} value={accountNewPassword} onChange={e=>setAccountNewPassword(e.target.value)} required/><label className="field-label">再次輸入新密碼</label><input className="text-field" type="password" autoComplete="new-password" minLength={10} value={accountConfirmPassword} onChange={e=>setAccountConfirmPassword(e.target.value)} required/><p className="account-note">至少 10 個字元，並包含英文字母與數字。請勿重複使用其他網站的密碼。</p>{passwordMessage&&<p className="profile-message" role="status">{passwordMessage}</p>}<button className="write-btn auth-submit" disabled={passwordBusy||!accountCurrentPassword||!accountNewPassword||!accountConfirmPassword}>{passwordBusy?'更新中…':'更新密碼'}</button></form></div>
     </section></div>}
 
