@@ -619,6 +619,32 @@ export default function App() {
   const openAdmin=()=>{setAdminOpen(true);setAdminMessage('');};
   const isSchoolAccount=validSchoolEmail(session?.user?.email||'') && !!session?.user?.email_confirmed_at;
   if(passwordRecovery) return <div className="auth-screen"><section className="auth-card"><div className="brand auth-brand"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></div><h1>設定新密碼</h1><p className="auth-lead">請設定至少 10 個字元，並包含英文字母與數字的新密碼。</p><form onSubmit={completePasswordRecovery}><label className="field-label">新密碼</label><input className="text-field" type="password" autoComplete="new-password" minLength={10} value={recoveryPassword} onChange={e=>setRecoveryPassword(e.target.value)} required/><label className="field-label">再次輸入新密碼</label><input className="text-field" type="password" autoComplete="new-password" minLength={10} value={recoveryConfirm} onChange={e=>setRecoveryConfirm(e.target.value)} required/><button className="write-btn auth-submit" disabled={authBusy||!recoveryPassword||!recoveryConfirm}>{authBusy?'更新中…':'確認並設定密碼'}</button></form>{authMessage&&<p className="auth-message" role="status">{authMessage}</p>}</section></div>;
+  if(window.location.pathname.replace(/\\/$/,'')==='/guidelines') return <div className="guidelines-page-shell">
+    <header className="topbar"><div className="topbar-inner">
+      <a className="brand" href="/"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></a>
+      <a className="guidelines-back-link" href="/">← 返回首頁</a>
+    </div></header>
+    <main className="guidelines-page-main">
+      <div className="guidelines-page-intro"><span className="eyebrow">CAF COMMUNITY STANDARD</span><h1><ShieldCheck size={23}/> 社群使用守則</h1><p>讓每位同學都能安心交流。匿名是保護，不是傷害他人的理由。</p></div>
+      <section className="guidelines-section" id="guidelines">
+          <div className="guidelines-heading"><div><span className="eyebrow">CAF COMMUNITY STANDARD</span><h2><ShieldCheck size={20}/> 社群使用守則</h2><p>讓每位同學都能安心交流。匿名是保護，不是傷害他人的理由。</p></div><span className="guidelines-version">會員使用須知</span></div>
+          <details className="guidelines-details" id="guidelines-details" open>
+            <summary>閱讀完整使用守則 <ChevronDown size={16}/></summary>
+            <div className="guidelines-content">
+              <section><h3>一、使用資格與基本原則</h3><ul><li>CAF 僅供完成學校信箱驗證的會員使用，請勿冒用他人帳號或協助未授權者使用。</li><li>請以尊重、理性、友善為原則交流；不同意見可以討論，但不得以羞辱或攻擊他人代替論述。</li><li>匿名顯示不代表可以免除責任。管理系統會依平台規則處理違規內容與帳號。</li></ul></section>
+              <section><h3>二、禁止公開個人資料</h3><ul><li>不得張貼自己或他人的姓名、電話、電子郵件、住址、班級座號、學號、社群帳號、即時位置等可識別資訊。</li><li>不得未經同意公開他人照片、對話截圖、帳號畫面或其他可能辨識身分的資料。</li><li>即使沒有直接寫出姓名，也不得透過班級、外貌、事件細節等組合資訊刻意指認特定同學。</li></ul></section>
+              <section><h3>三、禁止的內容與行為</h3><ul><li>禁止霸凌、騷擾、歧視、威脅、羞辱、煽動排擠或持續針對特定個人。</li><li>禁止散播未經證實的指控、惡意造謠、冒充他人或刻意誤導會員。</li><li>禁止發布違法內容、詐騙連結、惡意程式、垃圾訊息、未經允許的廣告或洗版內容。</li><li>禁止發布露骨色情、性剝削、鼓吹危險行為或其他不適合校園社群的內容。</li><li>不得利用匿名機制進行報復、威脅、操縱檢舉或干擾平台運作。</li></ul></section>
+              <section><h3>四、貼文與留言規範</h3><ul><li>請選擇適合的板塊，標題與內文應清楚且與主題相關。</li><li>發文前請確認內容不含個資、侵害他人權益的資料或未經授權的私人內容。</li><li>留言應針對議題交流，不得洗版、重複張貼或以大量無關內容干擾討論。</li><li>轉載他人作品或資料時，應尊重著作權並適當標示來源；不得冒稱為自己的創作。</li></ul></section>
+              <section><h3>五、檢舉與內容審核</h3><ul><li>遇到疑似違規內容，可使用檢舉功能並選擇合理原因；不得捏造理由或濫用檢舉功能攻擊他人。</li><li>每位會員對同一內容僅能檢舉一次。達到五位不同會員檢舉時，系統會依規則暫時隱藏內容，並不代表已經判定違規。</li><li>AI 僅協助管理員辨識風險與安排審核優先順序，AI 評分不是違規定論，也不會單獨作為會員違規計次依據。</li><li>內容是否違規及是否處分，以管理員確認與平台紀錄為準。管理員可依情況核准、退回、隱藏或移除內容。</li></ul></section>
+              <section><h3>六、違規處分方式</h3><p>只有經管理員確認並記錄的違規才會累計；單純被檢舉或 AI 評為高風險，不會直接計次。累計處分如下：</p><ol><li>第 1 次：警告。</li><li>第 2 次：暫停使用 24 小時。</li><li>第 3 次：暫停使用 7 天。</li><li>第 4 次：暫停使用 30 天。</li><li>第 5 次：永久停權，並由管理員再次確認。</li></ol><p>管理員會依違規紀錄執行處分；若帳號遭暫停，請依畫面顯示的原因與期限為準。</p></section>
+              <section><h3>七、帳號與隱私安全</h3><ul><li>請妥善保管登入密碼，不要與他人共用帳號或將驗證碼交給他人。</li><li>公開討論以會員暱稱呈現，平台不會在一般貼文與留言中公開顯示學校信箱。</li><li>請勿在貼文、留言或頭像中放入足以辨識自己或他人的資料。</li><li>如發現帳號異常或隱私疑慮，請停止分享相關資訊並透過平台管理管道反映。</li></ul></section>
+              <section><h3>八、守則適用與更新</h3><ul><li>使用 CAF、發文、留言或檢舉，即表示同意遵守本守則及平台功能規範。</li><li>平台得依實際管理需要更新守則；請以網站目前公布的版本為準。</li><li>若內容未被本守則逐項列出，管理員仍可依是否侵害他人權益、破壞社群安全或妨礙平台運作進行判斷。</li></ul></section>
+              <p className="guidelines-reminder">發文前停一下：有沒有個資？有沒有針對特定同學？內容是否有根據？如果不適合當面對同學說，就先不要匿名發布。</p>
+            </div>
+          </details>
+        </section>
+    </main>
+  </div>;
   if(!supabase) return <div className="auth-screen"><section className="auth-card"><div className="brand-mark">c<span>.</span></div><h1>登入服務暫時無法使用</h1><p className="auth-lead">CAF 尚未連上登入服務，因此目前不會顯示任何論壇內容。請稍後再試或聯絡網站維護者。</p></section></div>;
   if(!authReady) return <div className="auth-screen"><div className="auth-card"><div className="brand-mark">c<span>.</span></div><h1>正在確認登入狀態…</h1></div></div>;
   if(!session || !isSchoolAccount) return <div className="auth-screen"><section className="auth-card">
@@ -644,7 +670,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar"><div className="topbar-inner">
       <a className="brand" href="#"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></a>
-      <nav className={mobileNav?'nav-links open':'nav-links'}>{['探索','熱門話題','使用守則'].map((x,i)=><a key={x} href={i===2?'#guidelines':'#feed'} onClick={()=>{setMobileNav(false);if(i===2)document.getElementById('guidelines-details')?.setAttribute('open','');}}>{x}</a>)}</nav>
+      <nav className={mobileNav?'nav-links open':'nav-links'}>{['探索','熱門話題','使用守則'].map((x,i)=><a key={x} href={i===2?'/guidelines':'#feed'} onClick={()=>setMobileNav(false)}>{x}</a>)}</nav>
       <div className="top-actions"><span className="anon-pill"><span className="online-dot"/> 匿名模式</span><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)} aria-label="開啟選單"><Menu size={20}/></button>{isAdmin&&<button className="admin-open-btn" onClick={openAdmin}><LockKeyhole size={15}/> 管理工作台</button>}<button className="admin-open-btn" onClick={()=>setAccountOpen(true)}><UserRound size={15}/> 帳號設定</button><button className="admin-open-btn" onClick={()=>supabase.auth.signOut()}><LogOut size={15}/> 登出</button><button className="write-btn" onClick={()=>setComposer(true)}><Plus size={17}/> 發佈貼文</button></div>
     </div></header>
     <main className="layout">
@@ -654,28 +680,11 @@ export default function App() {
         <button className="side-link" onClick={()=>setSort('熱門')}><Flame size={17}/> 熱門話題</button>
         <div className="side-label category-label">探索分類</div>
         {categories.slice(1).map((c,i)=><button key={c} className={'side-link '+(category===c?'active':'')} onClick={()=>setCategory(c)}><span className={'category-dot dot-'+i}/>{c}</button>)}
-        <div className="sidebar-note"><ShieldCheck size={18}/><strong>讓這裡保持友善</strong><p>不公開個資、不針對個人、不散播未經證實的消息。匿名不代表可以傷害別人。</p><a href="#guidelines">閱讀完整使用守則 ↗</a></div>
+        <div className="sidebar-note"><ShieldCheck size={18}/><strong>讓這裡保持友善</strong><p>不公開個資、不針對個人、不散播未經證實的消息。匿名不代表可以傷害別人。</p><a href="/guidelines">閱讀完整使用守則 ↗</a></div>
         <div className="side-footer">MADE FOR CAMPUS, WITH CARE.</div>
       </aside>
       <section className="feed" id="feed">
         <div className="welcome"><div><div className="eyebrow"><span/> YOUR CAMPUS, YOUR VOICE</div><h1>校園大小事，<em>放心聊。</em></h1><p>一個不必透露身分，也能自在交流的地方。</p></div><div className="welcome-art"><div className="art-circle"><Coffee size={36}/></div><span className="art-spark">✳</span><span className="art-star">✦</span></div></div>
-        <section className="guidelines-section" id="guidelines">
-          <div className="guidelines-heading"><div><span className="eyebrow">CAF COMMUNITY STANDARD</span><h2><ShieldCheck size={20}/> 社群使用守則</h2><p>讓每位同學都能安心交流。匿名是保護，不是傷害他人的理由。</p></div><span className="guidelines-version">會員使用須知</span></div>
-          <details className="guidelines-details" id="guidelines-details">
-            <summary>閱讀完整使用守則 <ChevronDown size={16}/></summary>
-            <div className="guidelines-content">
-              <section><h3>一、使用資格與基本原則</h3><ul><li>CAF 僅供完成學校信箱驗證的會員使用，請勿冒用他人帳號或協助未授權者使用。</li><li>請以尊重、理性、友善為原則交流；不同意見可以討論，但不得以羞辱或攻擊他人代替論述。</li><li>匿名顯示不代表可以免除責任。管理系統會依平台規則處理違規內容與帳號。</li></ul></section>
-              <section><h3>二、禁止公開個人資料</h3><ul><li>不得張貼自己或他人的姓名、電話、電子郵件、住址、班級座號、學號、社群帳號、即時位置等可識別資訊。</li><li>不得未經同意公開他人照片、對話截圖、帳號畫面或其他可能辨識身分的資料。</li><li>即使沒有直接寫出姓名，也不得透過班級、外貌、事件細節等組合資訊刻意指認特定同學。</li></ul></section>
-              <section><h3>三、禁止的內容與行為</h3><ul><li>禁止霸凌、騷擾、歧視、威脅、羞辱、煽動排擠或持續針對特定個人。</li><li>禁止散播未經證實的指控、惡意造謠、冒充他人或刻意誤導會員。</li><li>禁止發布違法內容、詐騙連結、惡意程式、垃圾訊息、未經允許的廣告或洗版內容。</li><li>禁止發布露骨色情、性剝削、鼓吹危險行為或其他不適合校園社群的內容。</li><li>不得利用匿名機制進行報復、威脅、操縱檢舉或干擾平台運作。</li></ul></section>
-              <section><h3>四、貼文與留言規範</h3><ul><li>請選擇適合的板塊，標題與內文應清楚且與主題相關。</li><li>發文前請確認內容不含個資、侵害他人權益的資料或未經授權的私人內容。</li><li>留言應針對議題交流，不得洗版、重複張貼或以大量無關內容干擾討論。</li><li>轉載他人作品或資料時，應尊重著作權並適當標示來源；不得冒稱為自己的創作。</li></ul></section>
-              <section><h3>五、檢舉與內容審核</h3><ul><li>遇到疑似違規內容，可使用檢舉功能並選擇合理原因；不得捏造理由或濫用檢舉功能攻擊他人。</li><li>每位會員對同一內容僅能檢舉一次。達到五位不同會員檢舉時，系統會依規則暫時隱藏內容，並不代表已經判定違規。</li><li>AI 僅協助管理員辨識風險與安排審核優先順序，AI 評分不是違規定論，也不會單獨作為會員違規計次依據。</li><li>內容是否違規及是否處分，以管理員確認與平台紀錄為準。管理員可依情況核准、退回、隱藏或移除內容。</li></ul></section>
-              <section><h3>六、違規處分方式</h3><p>只有經管理員確認並記錄的違規才會累計；單純被檢舉或 AI 評為高風險，不會直接計次。累計處分如下：</p><ol><li>第 1 次：警告。</li><li>第 2 次：暫停使用 24 小時。</li><li>第 3 次：暫停使用 7 天。</li><li>第 4 次：暫停使用 30 天。</li><li>第 5 次：永久停權，並由管理員再次確認。</li></ol><p>管理員會依違規紀錄執行處分；若帳號遭暫停，請依畫面顯示的原因與期限為準。</p></section>
-              <section><h3>七、帳號與隱私安全</h3><ul><li>請妥善保管登入密碼，不要與他人共用帳號或將驗證碼交給他人。</li><li>公開討論以會員暱稱呈現，平台不會在一般貼文與留言中公開顯示學校信箱。</li><li>請勿在貼文、留言或頭像中放入足以辨識自己或他人的資料。</li><li>如發現帳號異常或隱私疑慮，請停止分享相關資訊並透過平台管理管道反映。</li></ul></section>
-              <section><h3>八、守則適用與更新</h3><ul><li>使用 CAF、發文、留言或檢舉，即表示同意遵守本守則及平台功能規範。</li><li>平台得依實際管理需要更新守則；請以網站目前公布的版本為準。</li><li>若內容未被本守則逐項列出，管理員仍可依是否侵害他人權益、破壞社群安全或妨礙平台運作進行判斷。</li></ul></section>
-              <p className="guidelines-reminder">發文前停一下：有沒有個資？有沒有針對特定同學？內容是否有根據？如果不適合當面對同學說，就先不要匿名發布。</p>
-            </div>
-          </details>
-        </section>
         <div className="feed-toolbar"><div className="feed-heading"><h2>校園廣場</h2><span className="post-count">顯示 {visible.length} 篇 · 已載入 {posts.length} 篇</span></div><div className="toolbar-controls"><label className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜尋標題或內文…" aria-label="搜尋貼文標題或內文"/>{query&&<button type="button" className="search-clear" aria-label="清除搜尋" onClick={()=>setQuery('')}><X size={13}/></button>}</label><div className="sort-switch"><button className={sort==='最新'?'selected':''} onClick={()=>setSort('最新')}><Clock3 size={14}/> 最新</button><button className={sort==='熱門'?'selected':''} onClick={()=>setSort('熱門')}><Flame size={14}/> 熱門</button></div></div></div>
         <div className="category-chips">{categories.map(c=><button key={c} className={category===c?'chip active':'chip'} onClick={()=>setCategory(c)}>{c}</button>)}</div>
         {!supabase && <div className="preview-banner"><Info size={16}/><span>目前為預覽模式：貼文展示為範例資料，資料庫連線完成後才會開放正式互動。</span></div>}
