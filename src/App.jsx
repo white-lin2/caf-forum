@@ -644,7 +644,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar"><div className="topbar-inner">
       <a className="brand" href="#"><span className="brand-mark">c<span>.</span></span><span>caf<span className="brand-sub"> / CAMPUS AFTER FIVE</span></span></a>
-      <nav className={mobileNav?'nav-links open':'nav-links'}>{['探索','熱門話題','使用守則'].map((x,i)=><a key={x} href={i===2?'#guidelines':'#feed'} onClick={()=>setMobileNav(false)}>{x}</a>)}</nav>
+      <nav className={mobileNav?'nav-links open':'nav-links'}>{['探索','熱門話題','使用守則'].map((x,i)=><a key={x} href={i===2?'#guidelines':'#feed'} onClick={()=>{setMobileNav(false);if(i===2)document.getElementById('guidelines-details')?.setAttribute('open','');}}>{x}</a>)}</nav>
       <div className="top-actions"><span className="anon-pill"><span className="online-dot"/> 匿名模式</span><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)} aria-label="開啟選單"><Menu size={20}/></button>{isAdmin&&<button className="admin-open-btn" onClick={openAdmin}><LockKeyhole size={15}/> 管理工作台</button>}<button className="admin-open-btn" onClick={()=>setAccountOpen(true)}><UserRound size={15}/> 帳號設定</button><button className="admin-open-btn" onClick={()=>supabase.auth.signOut()}><LogOut size={15}/> 登出</button><button className="write-btn" onClick={()=>setComposer(true)}><Plus size={17}/> 發佈貼文</button></div>
     </div></header>
     <main className="layout">
@@ -661,7 +661,7 @@ export default function App() {
         <div className="welcome"><div><div className="eyebrow"><span/> YOUR CAMPUS, YOUR VOICE</div><h1>校園大小事，<em>放心聊。</em></h1><p>一個不必透露身分，也能自在交流的地方。</p></div><div className="welcome-art"><div className="art-circle"><Coffee size={36}/></div><span className="art-spark">✳</span><span className="art-star">✦</span></div></div>
         <section className="guidelines-section" id="guidelines">
           <div className="guidelines-heading"><div><span className="eyebrow">CAF COMMUNITY STANDARD</span><h2><ShieldCheck size={20}/> 社群使用守則</h2><p>讓每位同學都能安心交流。匿名是保護，不是傷害他人的理由。</p></div><span className="guidelines-version">會員使用須知</span></div>
-          <details className="guidelines-details">
+          <details className="guidelines-details" id="guidelines-details">
             <summary>閱讀完整使用守則 <ChevronDown size={16}/></summary>
             <div className="guidelines-content">
               <section><h3>一、使用資格與基本原則</h3><ul><li>CAF 僅供完成學校信箱驗證的會員使用，請勿冒用他人帳號或協助未授權者使用。</li><li>請以尊重、理性、友善為原則交流；不同意見可以討論，但不得以羞辱或攻擊他人代替論述。</li><li>匿名顯示不代表可以免除責任。管理系統會依平台規則處理違規內容與帳號。</li></ul></section>
