@@ -190,3 +190,28 @@
 .member-status-filter select{min-width:0;width:100%;border:1px solid #dfe7dc;background:#fff;color:#405247;border-radius:8px;padding:10px 8px;font:600 11px 'Noto Sans TC',sans-serif;outline:none}
 .member-result-count{font-size:10px;color:#89948b;text-align:right;white-space:nowrap}
 @media(max-width:560px){.member-management-summary{gap:6px}.member-management-summary>div{padding:9px}.member-management-summary strong{font-size:19px}.member-management-summary span{font-size:9px}.member-management-controls{grid-template-columns:1fr 1fr}.member-search{grid-column:1/-1}.member-status-filter{white-space:normal}.member-status-filter select{flex:1}.member-result-count{grid-column:1/-1;text-align:left}}
+
+
+/* Expanded near-fullscreen admin workspace */
+.modal-backdrop:has(.admin-workspace){padding:2vh 2vw;place-items:center}
+.admin-workspace{width:min(96vw,1600px);height:96vh;max-height:96vh;display:flex;flex-direction:column;padding:28px 32px;border-radius:18px;overflow:hidden}
+.admin-workspace>.modal-head,.admin-workspace>.admin-status,.admin-workspace>.moderation-dashboard,.admin-workspace>.admin-tabs,.admin-workspace>.admin-toolbar{flex-shrink:0}
+.admin-workspace>.modal-head{margin-bottom:16px}
+.admin-workspace>.moderation-dashboard{padding:18px;margin:8px 0 14px}
+.admin-workspace>.admin-tabs{gap:8px;margin-bottom:12px}
+.admin-workspace>.admin-tabs button{font-size:12px;padding:12px 13px}
+.admin-workspace>.admin-toolbar{font-size:11px;margin:8px 0 12px}
+.admin-workspace>.admin-queue{flex:1;min-height:220px;max-height:none;overflow:auto;padding:2px 8px 8px 2px;overscroll-behavior:contain}
+.admin-workspace .queue-item{padding:17px}
+.admin-workspace .queue-item h3{font-size:15px}
+.admin-workspace .queue-item p{font-size:12px}
+.admin-workspace .risk-result strong{font-size:15px}
+.admin-workspace .risk-result span{font-size:13px}
+@media(max-width:700px){
+  .modal-backdrop:has(.admin-workspace){padding:0}
+  .admin-workspace{width:100%;height:100dvh;max-height:100dvh;border-radius:0;padding:18px 14px 14px}
+  .admin-workspace>.modal-head{margin-bottom:12px}
+  .admin-workspace>.moderation-dashboard{padding:11px;margin:6px 0 10px}
+  .admin-workspace>.admin-queue{min-height:180px}
+  .admin-workspace>.admin-tabs button{padding:10px 9px;font-size:11px}
+}
