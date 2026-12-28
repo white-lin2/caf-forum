@@ -167,7 +167,7 @@ export default function App() {
     }
     const latestAction=data?.action||'永久停權';
     const targetNickname=memberProfiles.find(member=>member.user_id===targetUserId)?.nickname||'匿名同學';
-    await writeAdminActivity('會員違規處分','會員',targetNickname,'已記錄第 '+(data?.violation_number||5)+' 次確認違規；處分類型：'+latestAction+'。');
+    await writeAdminActivity('會員違規處分','會員',targetNickname+'（'+String(targetUserId).slice(0,8)+'）','已記錄第 '+(data?.violation_number||5)+' 次確認違規；處分類型：'+latestAction+'。');
     setSelectedMember(null);setModerationReason('');setMemberModerationBusy(false);await loadMembers();
   }
 
@@ -181,7 +181,7 @@ export default function App() {
     setMemberModerationBusy(false);
     if(error){setNotice('解除停權失敗，請重新整理確認狀態。');return;}
     const targetNickname=memberProfiles.find(member=>member.user_id===targetUserId)?.nickname||'匿名同學';
-    await writeAdminActivity('解除暫時停權','會員',targetNickname,'管理員解除暫時停權。');
+    await writeAdminActivity('解除暫時停權','會員',targetNickname+'（'+String(targetUserId).slice(0,8)+'）','管理員解除暫時停權。');
     setNotice('已解除暫時停權，並保留處理紀錄。');await loadMembers();
   }
 
@@ -487,7 +487,7 @@ export default function App() {
     await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',type).eq('target_id',id).eq('status','open');
     if(type==='post'&&activePost?.id===id)setActivePost(null);
     if(type==='comment')setPostComments(old=>old.filter(item=>item.id!==id));
-    await writeAdminActivity('永久刪除','內容',label+'（已刪除）','管理員永久刪除內容。');
+    await writeAdminActivity('永久刪除','內容',label+'（'+String(id).slice(0,8)+'）','管理員永久刪除內容；案件識別碼前 8 碼：'+String(id).slice(0,8)+'。');
     setNotice(`已永久刪除${label}。`);
     await loadAdminData(); await loadPosts(); await loadReviewHistory();
   }
@@ -508,7 +508,8 @@ export default function App() {
       const {error:reportError}=await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',table==='posts'?'post':'comment').eq('target_id',id).eq('status','open');
       reportResolveFailed=!!reportError;
     }
-    await writeAdminActivity(status==='approved'?'審核通過／恢復':'審核退回／下架',table==='posts'?'貼文':'留言','內容審核','管理員完成內容審核。');
+    const reviewTitle=table==='posts'?(current?.title||'未命名貼文'):(current?.body||'留言');
+    await writeAdminActivity(status==='approved'?'審核通過／恢復':'審核退回／下架',table==='posts'?'貼文':'留言',String(reviewTitle).slice(0,100)+'（'+String(id).slice(0,8)+'）','管理員完成內容審核；案件識別碼前 8 碼：'+String(id).slice(0,8)+'。');
     setNotice(historyFailed?'案件已完成審核，但審核歷程寫入失敗，請稍後檢查。':reportResolveFailed?'案件已完成審核，但檢舉結案失敗，請重新整理檢查。':status==='approved'?'已通過審核並記錄審核歷程。':'已退回內容並記錄審核歷程。');
     await loadAdminData(); await loadReviewHistory(); await loadPosts();
   }
@@ -539,7 +540,7 @@ export default function App() {
     }
     if(category===previousName) setCategory(name);
     if(postCategory===previousName) setPostCategory(name);
-    await writeAdminActivity('修改板塊名稱','板塊',name,'管理員修改板塊名稱並同步既有貼文分類。');
+    await writeAdminActivity('修改板塊名稱','板塊',name+'（'+String(row.id).slice(0,8)+'）','管理員將「'+previousName+'」修改為「'+name+'」，並同步既有貼文分類。');
     setNotice('板塊名稱已更新，既有貼文分類也已同步。');await Promise.all([loadCategories(),loadPosts()]);
   }
 
@@ -552,7 +553,7 @@ export default function App() {
     if(firstError){setNotice('調整板塊順序失敗，請稍後再試。');return;}
     const {error:secondError}=await supabase.from('post_categories').update({sort_order:row.sort_order}).eq('id',target.id);
     if(secondError){setNotice('順序更新未完整完成，請重新整理板塊清單。');await loadCategories();return;}
-    await writeAdminActivity('調整板塊順序','板塊',row.name,'管理員調整板塊顯示順序。');
+    await writeAdminActivity('調整板塊順序','板塊',row.name+'（'+String(row.id).slice(0,8)+'）','管理員調整板塊顯示順序。');
     setNotice('板塊順序已更新。');
     await loadCategories();
   }
@@ -560,7 +561,7 @@ export default function App() {
   async function toggleCategory(row){
     const {error}=await supabase.from('post_categories').update({is_active:!row.is_active}).eq('id',row.id);
     if(error){setNotice('更新板塊狀態失敗。');return;}
-    await writeAdminActivity(row.is_active?'停用板塊':'啟用板塊','板塊',row.name,'管理員變更板塊啟用狀態。');
+    await writeAdminActivity(row.is_active?'停用板塊':'啟用板塊','板塊',row.name+'（'+String(row.id).slice(0,8)+'）','管理員變更板塊啟用狀態。');
     setNotice(row.is_active?'板塊已停用；既有貼文仍會保留。':'板塊已重新啟用。');await loadCategories();
   }
 
@@ -573,7 +574,7 @@ export default function App() {
     if(error){setNotice('刪除板塊失敗，請稍後再試。');return;}
     if(category===row.name) setCategory('全部貼文');
     if(postCategory===row.name) setPostCategory(categoryRows.find(x=>x.id!==row.id&&x.is_active)?.name||'校園日常');
-    await writeAdminActivity('刪除板塊','板塊',row.name,'管理員刪除未被貼文使用的板塊。');
+    await writeAdminActivity('刪除板塊','板塊',row.name+'（'+String(row.id).slice(0,8)+'）','管理員刪除未被貼文使用的板塊。');
     setNotice(`「${row.name}」板塊已刪除。`);
     await loadCategories();
   }
@@ -581,7 +582,7 @@ export default function App() {
   async function processReport(id,status){
     const {error}=await supabase.from('post_reports').update({status}).eq('id',id);
     if(error){setNotice('檢舉處理失敗，請稍後再試。');return;}
-    await writeAdminActivity(status==='resolved'?'處理檢舉':'駁回檢舉','檢舉','單筆檢舉','管理員更新檢舉狀態。');
+    await writeAdminActivity(status==='resolved'?'處理檢舉':'駁回檢舉','檢舉','檢舉 '+String(id).slice(0,8),'管理員更新單筆檢舉狀態；檢舉識別碼前 8 碼：'+String(id).slice(0,8)+'。');
     setNotice(status==='resolved'?'已標記為已處理。':'已將檢舉標記為不成立。');
     await loadAdminData();
   }
@@ -589,7 +590,7 @@ export default function App() {
   async function processReportGroup(report,status){
     const {error}=await supabase.from('post_reports').update({status}).eq('target_type',report.target_type).eq('target_id',report.target_id).eq('status','open');
     if(error){setNotice('檢舉批次處理失敗，請稍後再試。');return;}
-    await writeAdminActivity(status==='resolved'?'批次結案檢舉':'批次駁回檢舉','檢舉','同一內容的檢舉群組','管理員批次更新檢舉狀態。');
+    await writeAdminActivity(status==='resolved'?'批次結案檢舉':'批次駁回檢舉','檢舉',report.target_type+'（'+String(report.target_id).slice(0,8)+'）','管理員批次更新同一內容的檢舉狀態；內容識別碼前 8 碼：'+String(report.target_id).slice(0,8)+'。');
     setNotice(status==='resolved'?'此內容的檢舉已全部結案。':'此內容的檢舉已全部標記為不成立。');
     await loadAdminData();
   }
@@ -602,7 +603,7 @@ export default function App() {
     const decisionMatch=aiLevel===null?null:aiLevel===3;
     const {error:historyError}=await supabase.from('moderation_review_history').insert({content_type:report.target_type,content_id:report.target_id,ai_risk_level:aiLevel,ai_risk_reason:report.ai_risk_reason||null,final_status:'rejected',decision_match:decisionMatch,reviewer_user_id:session.user.id});
     const {error:reportError}=await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',report.target_type).eq('target_id',report.target_id).eq('status','open');
-    await writeAdminActivity('確認檢舉違規下架',report.target_type,'檢舉案件','管理員確認違規並下架內容。');
+    await writeAdminActivity('確認檢舉違規下架',report.target_type,report.target_type+'（'+String(report.target_id).slice(0,8)+'）','管理員確認違規並下架內容；案件識別碼前 8 碼：'+String(report.target_id).slice(0,8)+'。');
     setNotice(historyError?'內容已下架，但審核歷程寫入失敗，請稍後檢查。':reportError?'內容已下架，但檢舉結案失敗，請重新整理檢查。':'內容已確認違規並下架，審核歷程已記錄。');
     await loadAdminData(); await loadReviewHistory(); await loadPosts();
   }
