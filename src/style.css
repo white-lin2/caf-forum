@@ -254,3 +254,16 @@
   .admin-workspace .queue-item p{font-size:12px}
   .admin-workspace .queue-actions button{font-size:10px}
 }
+
+
+/* Admin activity log search and filters */
+.activity-log-panel{display:flex;flex-direction:column;gap:10px;min-height:0}
+.activity-log-controls{display:grid;grid-template-columns:minmax(220px,1.5fr) minmax(150px,.8fr) minmax(130px,.65fr);gap:9px;align-items:end}
+.activity-log-search{display:flex;align-items:center;gap:8px;min-width:0;border:1px solid #dfe7dc;background:#fff;border-radius:8px;padding:0 10px;color:#819083}
+.activity-log-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;padding:11px 0;color:#405247;font:500 12px 'Noto Sans TC',sans-serif}
+.activity-log-search button{display:grid;place-items:center;border:0;background:transparent;color:#89958b;padding:4px;cursor:pointer}
+.activity-log-select{display:flex;flex-direction:column;gap:5px;color:#68766b;font-size:10px;font-weight:700}
+.activity-log-select select{width:100%;min-width:0;border:1px solid #dfe7dc;background:#fff;color:#405247;border-radius:8px;padding:10px 9px;font:600 11px 'Noto Sans TC',sans-serif;outline:none}
+.activity-log-count{font-size:10px;color:#89948b}
+@media(max-width:700px){.activity-log-controls{grid-template-columns:1fr 1fr}.activity-log-search{grid-column:1/-1}.activity-log-select{font-size:10px}.activity-log-select select{font-size:11px}}
+@media(min-width:701px){.admin-workspace .activity-log-search input{font-size:13px}.admin-workspace .activity-log-select{font-size:12px}.admin-workspace .activity-log-select select{font-size:12px}.admin-workspace .activity-log-count{font-size:11px}}
