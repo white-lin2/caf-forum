@@ -267,3 +267,24 @@
 .activity-log-count{font-size:10px;color:#89948b}
 @media(max-width:700px){.activity-log-controls{grid-template-columns:1fr 1fr}.activity-log-search{grid-column:1/-1}.activity-log-select{font-size:10px}.activity-log-select select{font-size:11px}}
 @media(min-width:701px){.admin-workspace .activity-log-search input{font-size:13px}.admin-workspace .activity-log-select{font-size:12px}.admin-workspace .activity-log-select select{font-size:12px}.admin-workspace .activity-log-count{font-size:11px}}
+
+
+/* Complete community guidelines */
+.guidelines-section{margin:0 0 22px;padding:18px 20px;background:#f7f9f5;border:1px solid #e3e9df;border-radius:14px}
+.guidelines-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.guidelines-heading h2{display:flex;align-items:center;gap:8px;margin:5px 0 6px;color:#344c3d;font-size:18px}
+.guidelines-heading h2 svg{color:#63836b}
+.guidelines-heading p{margin:0;color:#788579;font-size:12px;line-height:1.7}
+.guidelines-version{flex-shrink:0;padding:5px 9px;border-radius:20px;background:#e9efe7;color:#627b66;font-size:10px}
+.guidelines-details{margin-top:14px;border-top:1px solid #e2e8df;padding-top:12px}
+.guidelines-details summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;color:#42634a;font-size:13px;font-weight:700}
+.guidelines-details summary::-webkit-details-marker{display:none}
+.guidelines-details[open] summary{padding-bottom:12px;border-bottom:1px solid #e2e8df}
+.guidelines-content{padding:4px 2px 0;color:#536257;font-size:12px;line-height:1.85}
+.guidelines-content section{padding:12px 0;border-bottom:1px solid #e8ede5}
+.guidelines-content h3{margin:0 0 6px;color:#3d5943;font-size:13px}
+.guidelines-content ul,.guidelines-content ol{margin:5px 0;padding-left:21px}
+.guidelines-content li{padding:2px 0}
+.guidelines-content p{margin:6px 0}
+.guidelines-reminder{margin:14px 0 2px!important;padding:12px 14px;background:#edf2e9;border-radius:9px;color:#48634c;font-weight:600}
+@media(max-width:560px){.guidelines-section{padding:15px}.guidelines-heading h2{font-size:16px}.guidelines-content{font-size:11px}.guidelines-content h3{font-size:12px}}
