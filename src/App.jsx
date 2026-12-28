@@ -64,6 +64,7 @@ export default function App() {
   const [memberProfiles,setMemberProfiles]=useState([]), [memberActions,setMemberActions]=useState([]), [memberRestrictions,setMemberRestrictions]=useState([]);
   const [selectedMember,setSelectedMember]=useState(null), [moderationReason,setModerationReason]=useState(''), [memberModerationBusy,setMemberModerationBusy]=useState(false);
   const [memberRestriction,setMemberRestriction]=useState(null), [myModerationActions,setMyModerationActions]=useState([]);
+  const [memberSearch,setMemberSearch]=useState(''), [memberStatusFilter,setMemberStatusFilter]=useState('all');
 
   async function loadCategories(){
     if(!supabase || !session?.user?.id) return;
@@ -262,6 +263,16 @@ export default function App() {
   const filteredPendingPosts=useMemo(()=>filterByRisk(pendingPosts),[pendingPosts,adminRiskFilter]);
   const filteredPendingComments=useMemo(()=>filterByRisk(pendingComments),[pendingComments,adminRiskFilter]);
   const filteredOpenReports=useMemo(()=>filterByRisk(openReports),[openReports,adminRiskFilter]);
+  const filteredMemberProfiles=useMemo(()=>memberProfiles.filter(member=>{
+    const term=memberSearch.trim().toLocaleLowerCase();
+    const nickname=(member.nickname||'匿名同學').toLocaleLowerCase();
+    const actions=memberActions.filter(a=>a.target_user_id===member.user_id);
+    const violations=actions.filter(a=>['warning','temporary_suspension','permanent_ban'].includes(a.action));
+    const restriction=memberRestrictions.find(r=>r.user_id===member.user_id);
+    const active=restriction&&new Date(restriction.starts_at)<=new Date()&&(!restriction.ends_at||new Date(restriction.ends_at)>new Date());
+    const status=active?(restriction.restriction_type==='permanent'?'permanent':'suspended'):restriction?'expired':violations.length?'warning':'normal';
+    return (!term||nickname.includes(term))&&(memberStatusFilter==='all'||status===memberStatusFilter);
+  }),[memberProfiles,memberActions,memberRestrictions,memberSearch,memberStatusFilter]);
   const moderationStats=useMemo(()=>{
     const items=[...pendingPosts,...pendingComments];
     const high=items.filter(x=>Number(x.ai_risk_level)===3).length;
@@ -677,7 +688,9 @@ export default function App() {
 
         {!adminLoading&&adminTab==='members'&&<div className="member-admin">
           <div className="dashboard-note">只列出會員暱稱，不顯示信箱。違規次數只計入管理員已確認並記錄的處分；檢舉與 AI 評分不會自動計次。</div>
-          {memberProfiles.length===0?<div className="queue-empty">目前沒有可管理的會員資料。</div>:memberProfiles.map(member=>{
+          <div className="member-management-summary"><div><strong>{memberProfiles.length}</strong><span>會員總數</span></div><div><strong>{memberProfiles.filter(m=>{const r=memberRestrictions.find(x=>x.user_id===m.user_id);return r&&new Date(r.starts_at)<=new Date()&&(!r.ends_at||new Date(r.ends_at)>new Date());}).length}</strong><span>目前受限制</span></div><div><strong>{memberProfiles.filter(m=>memberActions.some(a=>a.target_user_id===m.user_id&&['warning','temporary_suspension','permanent_ban'].includes(a.action))).length}</strong><span>曾有確認違規</span></div></div>
+          <div className="member-management-controls"><label className="member-search"><Search size={15}/><input value={memberSearch} onChange={e=>setMemberSearch(e.target.value)} placeholder="搜尋會員暱稱…" aria-label="搜尋會員暱稱"/>{memberSearch&&<button type="button" onClick={()=>setMemberSearch('')} aria-label="清除搜尋"><X size={13}/></button>}</label><label className="member-status-filter"><span>帳號狀態</span><select value={memberStatusFilter} onChange={e=>setMemberStatusFilter(e.target.value)}><option value="all">全部會員</option><option value="normal">正常</option><option value="warning">曾有違規紀錄</option><option value="suspended">暫時停權中</option><option value="permanent">永久停權</option><option value="expired">停權已到期</option></select></label><span className="member-result-count">顯示 {filteredMemberProfiles.length} / {memberProfiles.length} 位</span></div>
+          {filteredMemberProfiles.length===0?<div className="queue-empty">{memberProfiles.length===0?'目前沒有可管理的會員資料。':'沒有符合搜尋或篩選條件的會員。'}</div>:filteredMemberProfiles.map(member=>{
             const actions=memberActions.filter(a=>a.target_user_id===member.user_id);
             const violations=actions.filter(a=>['warning','temporary_suspension','permanent_ban'].includes(a.action));
             const restriction=memberRestrictions.find(r=>r.user_id===member.user_id);
