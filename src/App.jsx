@@ -362,16 +362,19 @@ export default function App() {
     const current=(table==='posts'?pendingPosts:pendingComments).find(x=>x.id===id);
     const {error}=await supabase.from(table).update({status}).eq('id',id);
     if(error){setNotice('操作失敗，請確認管理員權限。');return;}
+    let historyFailed=false;
     if(current){
       const aiLevel=current.ai_risk_level?Number(current.ai_risk_level):null;
       const decisionMatch=aiLevel===null?null:(status==='rejected'?aiLevel===3:aiLevel!==3);
       const {error:historyError}=await supabase.from('moderation_review_history').insert({content_type:table==='posts'?'post':'comment',content_id:id,ai_risk_level:aiLevel,ai_risk_reason:current.ai_risk_reason||null,final_status:status,decision_match:decisionMatch,reviewer_user_id:session.user.id});
-      if(historyError)setNotice('案件已完成審核，但審核歷程寫入失敗，請稍後檢查。');
+      historyFailed=!!historyError;
     }
+    let reportResolveFailed=false;
     if(current && ['reported_hidden','reported_final'].includes(current.status)){
-      await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',table==='posts'?'post':'comment').eq('target_id',id).eq('status','open');
+      const {error:reportError}=await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',table==='posts'?'post':'comment').eq('target_id',id).eq('status','open');
+      reportResolveFailed=!!reportError;
     }
-    setNotice(status==='approved'?'已通過審核並記錄審核歷程。':'已退回內容並記錄審核歷程。');
+    setNotice(historyFailed?'案件已完成審核，但審核歷程寫入失敗，請稍後檢查。':reportResolveFailed?'案件已完成審核，但檢舉結案失敗，請重新整理檢查。':status==='approved'?'已通過審核並記錄審核歷程。':'已退回內容並記錄審核歷程。');
     await loadAdminData(); await loadReviewHistory(); await loadPosts();
   }
 
@@ -453,8 +456,12 @@ export default function App() {
     const table=report.target_type==='post'?'posts':'post_comments';
     const {error}=await supabase.from(table).update({status:'rejected'}).eq('id',report.target_id);
     if(error){setNotice('內容下架失敗，請確認管理員權限。');return;}
-    await processReportGroup(report,'resolved');
-    await loadPosts();
+    const aiLevel=report.ai_risk_level?Number(report.ai_risk_level):null;
+    const decisionMatch=aiLevel===null?null:aiLevel===3;
+    const {error:historyError}=await supabase.from('moderation_review_history').insert({content_type:report.target_type,content_id:report.target_id,ai_risk_level:aiLevel,ai_risk_reason:report.ai_risk_reason||null,final_status:'rejected',decision_match:decisionMatch,reviewer_user_id:session.user.id});
+    const {error:reportError}=await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',report.target_type).eq('target_id',report.target_id).eq('status','open');
+    setNotice(historyError?'內容已下架，但審核歷程寫入失敗，請稍後檢查。':reportError?'內容已下架，但檢舉結案失敗，請重新整理檢查。':'內容已確認違規並下架，審核歷程已記錄。');
+    await loadAdminData(); await loadReviewHistory(); await loadPosts();
   }
 
   const openAdmin=()=>{setAdminOpen(true);setAdminMessage('');};
