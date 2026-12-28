@@ -508,8 +508,7 @@ export default function App() {
       const {error:reportError}=await supabase.from('post_reports').update({status:'resolved'}).eq('target_type',table==='posts'?'post':'comment').eq('target_id',id).eq('status','open');
       reportResolveFailed=!!reportError;
     }
-    const reviewTitle=table==='posts'?(current?.title||'未命名貼文'):(current?.body||'留言');
-    await writeAdminActivity(status==='approved'?'審核通過／恢復':'審核退回／下架',table==='posts'?'貼文':'留言',String(reviewTitle).slice(0,100)+'（'+String(id).slice(0,8)+'）','管理員完成內容審核；案件識別碼前 8 碼：'+String(id).slice(0,8)+'。');
+    await writeAdminActivity(status==='approved'?'審核通過／恢復':'審核退回／下架',table==='posts'?'貼文':'留言',(table==='posts'?'貼文':'留言')+'案件（'+String(id).slice(0,8)+'）','管理員完成內容審核；案件識別碼前 8 碼：'+String(id).slice(0,8)+'。');
     setNotice(historyFailed?'案件已完成審核，但審核歷程寫入失敗，請稍後檢查。':reportResolveFailed?'案件已完成審核，但檢舉結案失敗，請重新整理檢查。':status==='approved'?'已通過審核並記錄審核歷程。':'已退回內容並記錄審核歷程。');
     await loadAdminData(); await loadReviewHistory(); await loadPosts();
   }
