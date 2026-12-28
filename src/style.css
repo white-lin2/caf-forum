@@ -289,3 +289,26 @@ html{scroll-behavior:smooth}
 .guidelines-content p{margin:5px 0}
 .guidelines-reminder{margin:10px 0 2px!important;padding:9px 11px;background:#edf2e9;border-radius:8px;color:#48634c;font-weight:600}
 @media(max-width:560px){.guidelines-section{padding:9px 11px}.guidelines-heading h2{font-size:14px}.guidelines-heading p{font-size:9px}.guidelines-version{font-size:8px}.guidelines-content{font-size:10px}.guidelines-content h3{font-size:11px}}
+
+
+/* Dedicated community guidelines page */
+.guidelines-page-shell{min-height:100vh;background:#f6f8f5}
+.guidelines-page-shell .topbar-inner{max-width:1120px}
+.guidelines-back-link{display:inline-flex;align-items:center;padding:9px 14px;border:1px solid #dce5dc;border-radius:9px;color:#385642;text-decoration:none;font-size:13px;font-weight:700;background:#fff}
+.guidelines-back-link:hover{background:#edf3ec}
+.guidelines-page-main{width:min(900px,calc(100% - 40px));margin:34px auto 64px}
+.guidelines-page-intro{margin-bottom:18px}
+.guidelines-page-intro h1{display:flex;align-items:center;gap:10px;margin:7px 0;color:#293d30;font-size:28px;letter-spacing:-.6px}
+.guidelines-page-intro h1 svg{color:#63836b}
+.guidelines-page-intro p{margin:0;color:#788579;font-size:13px;line-height:1.7}
+.guidelines-page-main .guidelines-section{margin:0;padding:22px 26px;background:#fff;border:1px solid #e3e9df;border-radius:14px}
+.guidelines-page-main .guidelines-heading{display:none}
+.guidelines-page-main .guidelines-details{margin:0;padding:0;border:0}
+.guidelines-page-main .guidelines-details summary{display:none}
+.guidelines-page-main .guidelines-content{padding:0;color:#536257;font-size:13px;line-height:1.9}
+.guidelines-page-main .guidelines-content section{padding:17px 0;border-bottom:1px solid #e8ede5}
+.guidelines-page-main .guidelines-content h3{margin:0 0 8px;color:#34523d;font-size:15px}
+.guidelines-page-main .guidelines-content ul,.guidelines-page-main .guidelines-content ol{margin:6px 0;padding-left:23px}
+.guidelines-page-main .guidelines-content li{padding:3px 0}
+.guidelines-page-main .guidelines-reminder{margin:18px 0 2px!important;padding:14px 16px}
+@media(max-width:560px){.guidelines-page-main{width:calc(100% - 24px);margin:22px auto 40px}.guidelines-page-intro h1{font-size:23px}.guidelines-page-main .guidelines-section{padding:14px 16px}.guidelines-page-main .guidelines-content{font-size:12px}.guidelines-page-main .guidelines-content h3{font-size:14px}.guidelines-back-link{padding:8px 10px;font-size:12px}}
