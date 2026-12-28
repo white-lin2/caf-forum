@@ -122,6 +122,14 @@ export default function App() {
 
   async function applyMemberViolation(targetUserId,confirmPermanent=false){
     if(!supabase||!isAdmin||!moderationReason.trim())return;
+    if(!confirmPermanent){
+      const target=memberProfiles.find(member=>member.user_id===targetUserId);
+      const priorCount=memberActions.filter(action=>action.target_user_id===targetUserId&&['warning','temporary_suspension','permanent_ban'].includes(action.action)).length;
+      const nextNumber=priorCount+1;
+      const consequence=nextNumber===1?'警告':nextNumber===2?'暫停使用 24 小時':nextNumber===3?'暫停使用 7 天':nextNumber===4?'暫停使用 30 天':'永久停權（將再進行一次獨立確認）';
+      const approved=window.confirm('請再次確認會員處分：\\n會員：'+(target?.nickname||'匿名同學')+'\\n累計確認違規：第 '+nextNumber+' 次\\n預計處分：'+consequence+'\\n原因：'+moderationReason.trim()+'\\n\\n只有已查證的違規才可記錄。確定送出嗎？');
+      if(!approved)return;
+    }
     setMemberModerationBusy(true);
     const {data,error}=await supabase.functions.invoke('caf-member-moderation',{body:{action:'apply_violation',target_user_id:targetUserId,reason:moderationReason.trim(),confirm_permanent:confirmPermanent}});
     if(error){setMemberModerationBusy(false);setNotice('處分執行失敗，請確認權限或稍後重試。');return;}
@@ -712,7 +720,7 @@ export default function App() {
                 <div className="queue-actions"><button className="write-btn" disabled={memberModerationBusy||moderationReason.trim().length<3}>{memberModerationBusy?'處理中…':'確認並依累計次數處分'}</button><button type="button" className="reject-btn" onClick={()=>setSelectedMember(null)}>取消</button></div>
                 <small>系統將依第 {violations.length+1} 次違規自動套用處分；第 5 次會再要求管理員確認永久停權。</small>
               </form>}
-              {actions.length>0&&<details className="member-action-history"><summary>查看處理紀錄（{actions.length}）</summary>{actions.map(a=><div className="review-history-item" key={a.id}><div className="review-history-top"><strong>{actionName(a)}</strong><time>{new Date(a.created_at).toLocaleString('zh-TW')}</time></div><p>{a.reason}</p>{a.duration_hours&&<small>停權時間：{a.duration_hours} 小時</small>}</div>)}</details>}
+              {actions.length>0&&<details className="member-action-history"><summary>查看處理紀錄（{actions.length}）</summary>{actions.map(a=><div className="review-history-item" key={a.id}><div className="review-history-top"><strong>{actionName(a)}</strong><time>{new Date(a.created_at).toLocaleString('zh-TW')}</time></div><p>{a.reason}</p>{a.duration_hours&&<small>處分期限：{a.duration_hours===24?'24 小時':a.duration_hours===168?'7 天':a.duration_hours===720?'30 天':a.duration_hours+' 小時'} · 預計至 {new Date(new Date(a.created_at).getTime()+a.duration_hours*3600000).toLocaleString('zh-TW')}</small>}{a.action==='revoke_suspension'&&<small>此筆紀錄代表管理員已解除暫時停權。</small>}</div>)}</details>}
             </article>;
           })}
         </div>}
